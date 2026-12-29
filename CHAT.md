@@ -13,8 +13,8 @@ it falls behind the code.
 **If you are a new chat: this is where the last one stopped. Read all of it, do section 1, and
 carry on. Do not ask the owner to repeat anything that is written here.**
 
-**As of 29 December 2026** — portal `BUILD 2026-12-29-p` · call app `CALL_BUILD 2026-12-29-f` ·
-Android app `versionCode 21` · handbook `docs/HANDOFF.md` up to **Part 367**.
+**As of 29 December 2026** — portal `BUILD 2026-12-29-p` · call app `CALL_BUILD 2026-12-29-g` ·
+Android app `versionCode 21` · handbook `docs/HANDOFF.md` up to **Part 368**.
 
 ---
 
@@ -294,6 +294,7 @@ what was asked, first and directly; say a risk once, briefly; then do it.
 | 29 Dec 2026 | "I need more roles at Accommodation benchmark" | **BUILT (#1097, handbook Part 366, ledger A244): PMO Collection and Legal can now have an accommodation benchmark**, judged as the others are. Field officers asked (they hold no teams on Teams & Staff). |
 | 29 Dec 2026 | "Should accommodation also stop locking while you're testing? yes'" (the question of this chat, answered) | **STANDING ORDER: ACCOMMODATION IS NOT LOCKED UNTIL THE OWNER SAYS IT IS FINAL, as the points are not. BUILT (#1098, handbook Part 367, ledger A245):** every week is judged by today's benchmarks and "Lock again" has nothing to lock. On the final word: lock from that Monday (`ACCOM_LOCK_FROM`, no earlier than 28 Dec: older weeks carry old lock rows). |
 | 29 Dec 2026 | "I cant see some roles to set accomodation benchmark" · "as i see the roles at stars bonus benchmarks ni need them at accomodation too" | **BUILT (#1098, handbook Part 367, ledger A246): the accommodation benchmark offers the roles of the points, FIELD OFFICER and any other role a phone carries included; a role with no column on Teams & Staff is judged person by person on the team their phone is registered to.** |
+| 29 Dec 2026 | "I have 2 stars and told bado huna ngazi! yet i see 2 stars: its confusing, may be have two left and right widgets of last and current week starrs and level before the below paragraphs of lasdt week achievement" · "on the brown lanes we may have them shadowed like below embossing that shows last week achievement so someone works while looking to overtake the thin shadow below so as to beat last weeks bar" | **BUILT (#1099, handbook Part 368, ledger A247): HOPE Calls' star card has two boxes, last week and this week, each with its points level and points (a leader's also the week's stars); last week is a thin shadow under every bar, to be overtaken.** Read as: an officer's stars stay TODAY's, so an officer compares level and points only (no weekly star measure was made up). Stars and the points level are two measures and the card names the level *points level*. |
 
 ## 3. What a chat can and cannot reach
 
@@ -319,6 +320,8 @@ what was asked, first and directly; say a risk once, briefly; then do it.
 ## 4. Where the work stands
 
 Newest first. `#` numbers are pull requests on `samaritantechs/hope-pmo-v2`.
+
+- **#1099 — The star card shows last week beside this week, and last week is a shadow under each bar (29 Dec; handbook Part 368; ledger A247; `public/call.html` (`starsCardHtml_`, `starsLanesHtml_`, `pointsShow_`), `api/_lib/portal-core.js` (`myPoints`, `pointsKeptWeek_`, `myLastWeek_`), `api/keep-week.js` (the nightly timer also writes this week's team results), the helper's star cards and answers, tests; `CALL_BUILD 2026-12-29-g`; no SQL; one read added on `/api/call`, on a tap of the stars only; nothing on `/api/upload`).**
 
 - **#1098 — Accommodation is not locked while it is tested, and its benchmarks take the points' roles (29 Dec; handbook Part 367; ledger A244, A245, A246; `api/_lib/portal-core.js` (`accomLocks_`, `accomRoles_`, `accomPhoneEntries_`, `accommodationMine`, `bonusReport`), `public/mod/accom.js`, `public/mod/bonus.js`, the helper's accommodation cards and answers, tests; `BUILD 2026-12-29-p`; no SQL; nothing on `/api/upload` or `/api/call`).**
 

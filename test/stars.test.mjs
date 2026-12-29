@@ -484,7 +484,7 @@ function phoneStars() {
   const els = { '#callStars': standIn(), '#starsPop': standIn() };
   const sb = vm.createContext({ $: s => els[s] || null });
   vm.runInContext(one(/^function esc\(s\)\{.*$/m) + '\n' + one(/^function money\(n\)\{.*$/m) + '\n' + call.slice(i, j), sb, { filename: 'call.html (stars)' });
-  return { els, paint: d => vm.runInContext('callStarsPaint_', sb)(d), card: d => vm.runInContext('starsCardHtml_', sb)(d), levels: JSON.parse(vm.runInContext('JSON.stringify(STAR_LEVELS_)', sb)), text: call.slice(i, call.indexOf('function starsRow_(', i)) };
+  return { els, paint: d => vm.runInContext('callStarsPaint_', sb)(d), card: d => vm.runInContext('starsCardHtml_', sb)(d), lanes: (d, now) => vm.runInContext('starsLanesHtml_', sb)(d, now), thisWeek: (a, now) => vm.runInContext('starsNowHtml_', sb)(a, now), levels: JSON.parse(vm.runInContext('JSON.stringify(STAR_LEVELS_)', sb)), text: call.slice(i, call.indexOf('function starsRow_(', i)) };
 }
 function portalStars() {
   const app = read('public/app.html');
@@ -545,20 +545,40 @@ test('THE CARD A TAP OPENS SAYS WHAT THE STARS WERE MEASURED BY: an officer\'s o
   assert.ok(!/sp-aspect/.test(officer), 'an officer has no sales/collection/recovery breakdown -- there is nothing of theirs to break down');
   assert.ok(p.card({ stars: 5, starsPct: 900, starsBasis: 'avg', starsOwn: 90, starsAvg: 10, starsN: 4 }).includes('<i style="width:100.0%;'), 'a bar is never longer than itself');
   assert.ok(p.card({ stars: 4, starsPct: 100, starsBasis: 'avg', starsOwn: 7, starsAvg: 2.3, starsN: 3 }).includes('wanaopiga leo: <b>2.3</b>'), 'the average to one decimal');
+  assert.ok(officer.includes('<div class="sp-today">Nyota za leo / Today\u2019s stars</div>'), 'an officer\'s stars are today\'s, said so above the two weeks');
+  // LAST WEEK AND THIS WEEK, SIDE BY SIDE (handbook Part 368)
   const leader = p.card({ stars: 3, starsPct: 87.5, starsBasis: 'week' });
   assert.ok(leader.includes('Wiki iliyopita timu zako zilifikia <b>87.5%</b> ya malengo / Last week your teams reached <b>87.5%</b> of target'), leader);
-  assert.ok(leader.includes('<i style="width:58.3%;background:#B45309"></i><b style="left:66.7%"></b>') && leader.includes('>lengo / target</div>'), 'the bar: the target is marked two thirds along');
+  assert.ok(leader.indexOf('<div class="sp-wk-h">Wiki iliyopita / Last week</div>') < leader.indexOf('<div class="sp-wk-h">Wiki hii / This week</div>'), 'last week on the left, this week on the right');
+  assert.ok(leader.indexOf('sp-weeks') < leader.indexOf('sp-l'), 'and both above the sentences');
+  assert.ok(leader.includes('<div id="spWkLast"><div class="sp-wk-s">') && leader.includes('style="color:#B45309">Wastani / Fair</div><div class="sp-wk-p">87.5%</div>'), 'last week\'s stars, word and figure in its box');
+  assert.ok(leader.includes('<div id="spWkStars"></div>') && !leader.includes('class="sp-today"'), 'this week\'s box is filled when the figures come');
+  assert.ok(leader.includes('<div class="sp-bar"><b style="left:66.7%"></b></div><div class="sp-ghost"><s style="width:58.3%;background:#B45309"></s></div>') && leader.includes('>lengo / target</div>'),
+    'the bar is this week, empty until its figures come; last week is the thin shadow under it; the target is marked two thirds along');
   assert.ok(!/wanaopiga leo|ya wastani/.test(leader), 'a leader is not told an officers\' average');
   assert.ok(!/sp-aspect/.test(leader), 'with no three figures sent (an older answer), no three lines either -- never half a card');
-  // "Is like in the dark show the progress in all aspects to that average in that card" -- the owner, 13 Dec 2026 (addendum 2)
-  const detailed = p.card({ stars: 3, starsPct: 87.5, starsBasis: 'week', starsSales: 80, starsCollection: 95.5, starsRecovery: null });
-  assert.ok(detailed.includes('class="sp-aspects"'), 'the three lines are under the one big bar');
-  assert.ok(detailed.includes('<span>Mauzo / Sales</span><b>80%</b>') && detailed.includes('background:#B45309'), 'sales in the level\'s own colour, not a colour of its own');
-  assert.ok(detailed.includes('<span>Makusanyo / Collection</span><b>95.5%</b>'), 'collection, one decimal, no trailing zero dropped wrongly');
-  assert.ok(detailed.includes('<span>Marejesho / Recovery</span><small>haijapimwa / not measured</small>'), 'recovery never stored this week: said so, never a bar at zero');
-  assert.equal((detailed.match(/class="ab"/g) || []).length, 2, 'a bar for the two metrics that were measured, none for the one that was not');
+  // "Is like in the dark show the progress in all aspects to that average in that card" -- the owner, 13 Dec 2026 (addendum 2); each over last week's shadow (Part 368)
+  const d = { stars: 3, starsPct: 87.5, starsBasis: 'week', starsSales: 80, starsCollection: 95.5, starsRecovery: null };
+  const waiting = p.card(d);
+  assert.ok(waiting.includes('class="sp-aspects"'), 'the three lines are under the one big bar');
+  assert.ok(waiting.includes('<span>Mauzo / Sales</span><span><b>\u2026</b> <small>\u00b7 wiki iliyopita 80% / last week 80%</small></span>'), 'last week said beside this week, which is still coming');
+  assert.equal((waiting.match(/class="sp-ghost"/g) || []).length, 3, 'a shadow under the big bar and under the two metrics last week measured');
+  const now = p.lanes(d, { pct: 100, sales: 100, collection: 60.04, recovery: 70 });
+  assert.ok(now.includes('<i style="width:66.7%;background:#B45309"></i><b style="left:66.7%"></b></div><div class="sp-ghost"><s style="width:58.3%;'), 'this week\'s bar over last week\'s shadow');
+  assert.ok(now.includes('<span>Mauzo / Sales</span><span><b>100%</b>') && now.includes('<i style="width:66.7%;background:#B45309"></i>') && now.includes('background:#B45309'), 'sales in the level\'s own colour, not a colour of its own');
+  assert.ok(now.includes('<b>60%</b> <small>\u00b7 wiki iliyopita 95.5%'), 'collection, one decimal, no trailing zero');
+  assert.ok(now.includes('<span>Marejesho / Recovery</span><span><b>70%</b></span>') , 'no last week for recovery: no shadow and nothing said of it');
+  assert.equal((now.match(/class="ab"/g) || []).length, 3);
+  const unmeasured = p.lanes(d, { pct: null, sales: null, collection: null, recovery: null });
+  assert.ok(unmeasured.includes('<span>Marejesho / Recovery</span><span><small>haijapimwa / not measured</small></span>'), 'said so, never a bar at zero');
+  assert.ok(!unmeasured.includes('<i style='), 'and nothing is filled');
+  assert.equal(p.lanes({ ...d, starsBasis: 'avg', starsAvg: 25 }, { pct: 100 }).match(/sp-ghost/), null, 'an officer\'s bar is today\'s alone: it has no week to beat');
+  const failed = p.lanes(d, false);
+  assert.ok(failed.includes('<span>Mauzo / Sales</span><span><b>\u2014</b>') && !failed.includes('<i style=') && !failed.includes('\u2026') && /class="sp-ghost"/.test(failed), 'not had: a dash over last week\'s shadow, never a lane still loading');
+  assert.ok(p.thisWeek({}, false).includes('could not be read just now') && !p.thisWeek({}, false).includes('not measured'), 'a week that could not be read says so, never "not measured"');
+  assert.equal(p.thisWeek({}, null), '');
   const evilAspects = p.card({ stars: 3, starsPct: 87.5, starsBasis: 'week', starsSales: '<img src=x onerror=1>', starsCollection: '<script>', starsRecovery: 70 });
-  assert.ok(!/<img|<script/.test(evilAspects), 'whatever a hostile number carries is drawn as a number or not at all, never as markup');
+  assert.ok(!/<img|<script/.test(evilAspects + p.lanes(d, { pct: '<img>', sales: '<img src=x onerror=1>', collection: '<script>', recovery: '<b>' })), 'whatever a hostile number carries is drawn as a number or not at all, never as markup');
   // an answer with stars and nothing else (kept by a handset from before the card existed): the level alone, no sentence, no bar
   const old = p.card({ stars: 2 });
   assert.ok(old.includes('>Chini / Low</div>') && !/sp-bar|sp-l"/.test(old));

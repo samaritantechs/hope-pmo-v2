@@ -21532,3 +21532,17 @@ Since Part 344 the button read the language the screen was in (SW on a Swahili s
 
 **5. Checked.** `npm test`; new checks of the phone roles (`test/accommodation.test.mjs`) and of the open accommodation (`test/bonus-lock.test.mjs`).
 
+
+## Part 368 -- the star card shows last week beside this week, and last week is a shadow under each bar (29 Dec 2026)
+
+**1. The order.** "I have 2 stars and told bado huna ngazi! yet i see 2 stars: its confusing, may be have two left and right widgets of last and current week starrs and level before the below paragraphs of lasdt week achievement", and "on the brown lanes we may have them shadowed like below embossing that shows last week achievement so someone works while looking to overtake the thin shadow below so as to beat last weeks bar". The stars (results) and the points level are two measures that stood one above the other with nothing to tell them apart.
+
+**2. The card (`public/call.html`).** Two boxes above the sentences, *Wiki iliyopita / Last week* and *Wiki hii / This week*, each with the points level, now named *Ngazi ya pointi / Points level*, and the points. A leader's boxes also carry that week's stars, word and percentage. An officer's stars are TODAY's (the card says so) and stand above the boxes: there is no weekly star measure for an officer and none was made up. Under each lane a thin pressed-in shadow is last week: the big lane and *Mauzo*, *Makusanyo*, *Marejesho* (this week in the level's colour, filled when the figures come) and the points bar to the next level (last week's total on the same scale).
+
+**3. The figures (`api/_lib/portal-core.js`, `myPoints`).** This week's team results are the rows the points already read, so no read was added for them (`perf`, `perfAt`). A week with nothing booked yet is *not measured*, never 0% of the sales target. Last week is the Monday job's own record of the finished week's points (`bonus_weeks`, one row, `pointsKeptWeek_`), the person's row scored by today's weights, levels and blacklist (`myLastWeek_`): no record, a person not in it or no table reads *Haijaandikwa / Not recorded*, never a nought. **One read is added on `/api/call`, on a tap of the stars only, kept a minute for every phone** (the reason is the owner's order above); nothing on a sync, a boot or `/api/upload`.
+
+**4. How fresh.** The nightly job (`api/keep-week.js`, the timer only) now also writes this week's team results, last, so *this week* is never older than the morning when nobody has opened a report. The card says when they were written. It is the same record the Weekly report writes whenever it is opened. A night (or an opening) on which a read fails writes nothing over the record, as the finished week's save already did; a card whose read of this week fails shows a dash and says it could not be read, never *not measured*.
+
+**5. The helper.** The two cards about stars and points were rewritten, the points answer too, and a new ready answer says why a person can have stars and no points level.
+
+**6. Checked.** `npm test`; new checks in `test/my-points.test.mjs`, `test/stars.test.mjs` and `test/keep-week.test.mjs`; the kept browser check `tools/browser-checks/portal-call-stars.mjs`, updated for the two boxes and the shadows (97 passed), with the pictures looked at on a 360 and a 390 pixel screen.

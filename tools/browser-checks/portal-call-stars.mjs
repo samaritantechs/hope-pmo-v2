@@ -111,8 +111,10 @@ const meAsks = [];
 /* What the stand-in answers for the points under the stars (api_callMyPoints): set by each check before it taps. */
 let POINTS = null;
 const POINTS_LEADER = { ok: true, weekOf: '2026-12-21', total: 171, parts: { calls: 1, performance: 170, checklist: null, followup: 0 }, level: 'GOLD', locked: [],
-  next: { level: 'TITANIUM', min: 200, gap: 29, need: { source: 'checklist', min: 20 } }, leader: true, states: { calls: 'live' } };
-const POINTS_OFFICER = { ...POINTS_LEADER, total: 23, parts: { calls: 3, performance: null, checklist: 10, followup: 10 }, level: 'BRONZE', next: { level: 'SILVER', min: 100, gap: 77, need: null }, leader: false };
+  next: { level: 'TITANIUM', min: 200, gap: 29, need: { source: 'checklist', min: 20 } }, leader: true, states: { calls: 'live' },
+  perf: { sales: 88, collection: 97, recovery: 91, pct: 92, stars: 3 }, perfAt: '2026-12-22T06:00:00.000Z', last: { weekOf: '2026-12-14', total: 140, level: 'SILVER', open: true } };
+const POINTS_OFFICER = { ...POINTS_LEADER, total: 23, parts: { calls: 3, performance: null, checklist: 10, followup: 10 }, level: 'BRONZE', next: { level: 'SILVER', min: 100, gap: 77, need: null }, leader: false,
+  perf: null, perfAt: null, last: { weekOf: '2026-12-14', total: 40, level: 'BRONZE', open: true } };
 /* before the first level: no level held, BRONZE ahead (handbook Part 302: "On stars you just showed low without name of the level") */
 const POINTS_NOT_YET = { ...POINTS_OFFICER, total: 7, parts: { calls: 3, performance: null, checklist: 4, followup: null }, level: null, next: { level: 'BRONZE', min: 20, gap: 13, need: null } };
 const askedPoints = [];
@@ -296,19 +298,23 @@ const cardState = page => page.evaluate(() => {
   const aspects = Array.prototype.map.call(card.querySelectorAll('.sp-aspect'), el => {
     const abar = el.querySelector('.ab'), afill = abar ? abar.querySelector('i') : null, amark = abar ? abar.querySelector('em') : null;
     const rect = el.getBoundingClientRect();
-    return { label: txt(el.querySelector('.al span')), pct: txt(el.querySelector('.al b, .al small')), fill: afill ? afill.style.width : '', mark: amark ? amark.style.left : '',
+    const ghost = el.querySelector('.sp-ghost s');
+    return { label: txt(el.querySelector('.al span')), pct: txt(el.querySelector('.al b, .al small')), last: txt(el.querySelector('.al b + small')), ghost: ghost ? ghost.style.width : '', fill: afill ? afill.style.width : '', mark: amark ? amark.style.left : '',
       colour: afill ? afill.style.backgroundColor : '', inside: rect.left >= 0 && rect.right <= window.innerWidth + 0.5 };
   });
-  return { open: true, level: txt(card.querySelector('.sp-level')), lvl: txt(card.querySelector('.sp-lvl')), lines: Array.prototype.map.call(card.querySelectorAll('.sp-l'), txt), stars: card.querySelectorAll('.sp-stars span').length,
-    starColors: Array.prototype.map.call(card.querySelectorAll('.sp-stars span'), x => x.style.color),
+  const top = card.querySelector('.sp-stars') ? card.querySelectorAll('.sp-stars span') : card.querySelectorAll('#spWkLast .sp-wk-s span');
+  return { open: true, level: txt(card.querySelector('.sp-level') || card.querySelector('#spWkLast .sp-wk-w')), lvl: txt(card.querySelector('#spLvl')), lines: Array.prototype.map.call(card.querySelectorAll('.sp-l'), txt).filter(Boolean), stars: top.length,
+    starColors: Array.prototype.map.call(top, x => x.style.color),
+    weeks: Array.prototype.map.call(card.querySelectorAll('.sp-wk'), txt), lvlLast: txt(card.querySelector('#spLvlLast')), nowStars: card.querySelectorAll('#spWkStars .sp-wk-s span').length,
+    ghost: card.querySelector('.sp-bar + .sp-ghost s') ? card.querySelector('.sp-bar + .sp-ghost s').style.width : '', ptGhost: card.querySelector('.sp-pbar + .sp-ghost s') ? card.querySelector('.sp-pbar + .sp-ghost s').style.width : '',
     fill: fill ? fill.style.width : '', mark: mark ? mark.style.left : '', markLbl: txt(card.querySelector('.sp-mark')), foot: txt(card.querySelector('.sp-foot')),
     aspects, aspectsBlock: !!card.querySelector('.sp-aspects'),
     pts: txt(card.querySelector('.sp-pts')), ptRows: Array.prototype.map.call(card.querySelectorAll('.sp-pt'), txt),
     ptBar: card.querySelector('.sp-pbar i') ? card.querySelector('.sp-pbar i').style.width : '',
     ptCut: Array.prototype.filter.call(card.querySelectorAll('.sp-pl, .sp-pt, .sp-pts-t, .sp-pts-h'), e => e.scrollWidth > e.clientWidth + 1).length,
     scrolls: bg.scrollHeight > bg.clientHeight + 1, top: Math.round(b.top), height: Math.round(b.height),
-    inside: b.left >= 0 && b.right <= window.innerWidth + 0.5 && b.top >= 0 && b.bottom <= window.innerHeight + 0.5,
-    cut: Array.prototype.filter.call(card.querySelectorAll('.sp-l, .sp-level, .sp-lvl, .sp-mark, .sp-aspect .al'), e => e.scrollWidth > e.clientWidth + 1).length };
+    inside: b.left >= 0 && b.right <= window.innerWidth + 0.5 && b.top >= 0 && b.bottom <= window.innerHeight + 0.5, wide: b.left >= 0 && b.right <= window.innerWidth + 0.5,
+    cut: Array.prototype.filter.call(card.querySelectorAll('.sp-l, .sp-level, .sp-lvl, .sp-mark, .sp-aspect .al, .sp-wk, .sp-wk-h, .sp-wk-w, .sp-wk-p, .sp-wk-pts'), e => e.scrollWidth > e.clientWidth + 1).length };
 });
 
 let c = await enterAppDirect('none', { stars: null });
@@ -366,27 +372,32 @@ check('B a leader at level 3: three stars in amber and the word Wastani', !cst.h
 await c.page.click('#callStars');
 await c.page.waitForTimeout(150);
 let card = await cardState(c.page);
-check('B a leader\'s card says last week against target, with the target marked on the bar', card.open && card.level === 'Wastani'
+check('B a leader\'s card says last week against target: in its own box, and as a thin shadow under this week\'s bar, the target marked', card.open && card.level === 'Wastani' && card.stars === 5
   && card.lines[0] === 'Wiki iliyopita timu zako zilifikia 87.5% ya malengo'
-  && parseFloat(card.fill) === 58.3 && parseFloat(card.mark) === 66.7 && card.markLbl === 'lengo', JSON.stringify(card));
+  && card.fill === '' && parseFloat(card.ghost) === 58.3 && parseFloat(card.mark) === 66.7 && card.markLbl === 'lengo'
+  && card.weeks.length === 2 && /^Wiki iliyopita/.test(card.weeks[0]) && /^Wiki hii/.test(card.weeks[1]), JSON.stringify(card));
 check('B with no three figures sent at all (an older cached answer) there is no aspects block -- never a half-built card', !card.aspectsBlock, JSON.stringify(card.aspects));
 await keep(c.page, 'call-stars-card-leader.png');
 await c.ctx.close();
 // "Is like in the dark show the progress in all aspects to that average in that card" -- the owner, 13 Dec 2026 (addendum 2)
 for (const width of [390, 360]) {
   const d = await enterAppDirect('leader-aspects-' + width, { stars: 3, starsPct: 87.5, starsBasis: 'week', starsSales: 80, starsCollection: 95.5, starsRecovery: null }, width);
+  POINTS = { ...POINTS_LEADER, perf: { sales: 88, collection: 97, recovery: null, pct: 92.5, stars: 3 } };
   await d.page.click('#callStars');
-  await d.page.waitForTimeout(150);
+  await d.page.waitForTimeout(300);
   const dc = await cardState(d.page);
   const P = 'B ' + width + ' px: ';
   check(P + 'the average\'s own card now also says the three aspects it is made of', dc.open && dc.aspectsBlock && dc.aspects.length === 3, JSON.stringify(dc.aspects));
-  check(P + 'sales and collection each in the level\'s own colour, their own bar, their own percentage', dc.aspects[0].label === 'Mauzo' && dc.aspects[0].pct === '80%' && parseFloat(dc.aspects[0].fill) === 53.3
-    && dc.aspects[1].label === 'Makusanyo' && dc.aspects[1].pct === '95.5%' && dc.aspects[0].colour === dc.aspects[1].colour, JSON.stringify(dc.aspects));
-  check(P + 'recovery, never stored this week, says so and has no bar of its own', dc.aspects[2].label === 'Marejesho' && dc.aspects[2].pct === 'haijapimwa' && dc.aspects[2].fill === '', JSON.stringify(dc.aspects[2]));
-  check(P + 'the card still fits the screen and nothing in it, the three aspects included, is cut', dc.inside && dc.cut === 0 && dc.aspects.every(a => a.inside), JSON.stringify([dc.inside, dc.cut, dc.aspects.map(a => a.inside)]));
+  check(P + 'sales and collection each this week in the level\'s own colour over last week\'s shadow, with both percentages said', dc.aspects[0].label === 'Mauzo' && dc.aspects[0].pct === '88%' && parseFloat(dc.aspects[0].fill) === 58.7
+    && parseFloat(dc.aspects[0].ghost) === 53.3 && dc.aspects[0].last === '\u00b7 wiki iliyopita 80%'
+    && dc.aspects[1].label === 'Makusanyo' && dc.aspects[1].pct === '97%' && parseFloat(dc.aspects[1].ghost) === 63.7 && dc.aspects[0].colour === dc.aspects[1].colour, JSON.stringify(dc.aspects));
+  check(P + 'recovery, never stored in either week, says so and has no bar and no shadow', dc.aspects[2].label === 'Marejesho' && dc.aspects[2].pct === 'haijapimwa' && dc.aspects[2].fill === '' && dc.aspects[2].ghost === '', JSON.stringify(dc.aspects[2]));
+  check(P + 'this week\'s stars stand in this week\'s box, last week\'s in last week\'s', dc.nowStars === 5 && /92\.5%/.test(dc.weeks[1]) && /87\.5%/.test(dc.weeks[0]), JSON.stringify(dc.weeks));
+  check(P + 'the card is as wide as the screen allows, scrolls when it is taller (Part 368), and nothing in it, the three aspects included, is cut', dc.wide && (dc.inside || dc.scrolls) && dc.cut === 0 && dc.aspects.every(a => a.inside), JSON.stringify([dc.wide, dc.inside, dc.scrolls, dc.cut]));
   await keep(d.page, 'call-stars-card-leader-aspects-' + width + '.png');
   await d.ctx.close();
 }
+POINTS = null;
 c = await enterAppDirect('leader-after-aspects', { stars: 3, starsPct: 87.5, starsBasis: 'week' });
 // the five levels on the phone: the same colours and words as the portal's
 const five2 = await c.page.evaluate(async () => { const out = []; for (const n of [1, 2, 3, 4, 5]) {
@@ -419,7 +430,9 @@ for (const [width, height] of [[390, 780], [360, 640]]) {
     const P = 'D2 ' + width + ' px ' + who + ': ';
     check(P + 'the tap asked for the points once, for this handset', askedPoints.length === before + 1 && askedPoints[before].length === 1 && !!askedPoints[before][0], JSON.stringify(askedPoints.slice(before)));
     check(P + 'the week\'s total and its level under the stars', k.open && k.pts.startsWith('Pointi wiki hii') && !/Points this week/.test(k.pts) && k.pts.includes(answer.total + ' ' + answer.level), k.pts);
-    check(P + 'the level the person is at is said under the star word', k.lvl === 'Ngazi yako wiki hii ' + answer.level, JSON.stringify([k.level, k.lvl]));
+    check(P + 'this week\'s box says the points level, last week\'s box last week\'s', k.lvl === 'Ngazi ya pointi ' + answer.level && k.lvlLast === 'Ngazi ya pointi ' + answer.last.level
+      && k.weeks.length === 2 && k.weeks[0].includes('Pointi ' + answer.last.total) && k.weeks[1].includes('Pointi ' + answer.total), JSON.stringify([k.lvl, k.lvlLast, k.weeks]));
+    check(P + 'last week\'s total is a shadow under the bar to the next level', parseFloat(k.ptGhost) === Math.round(1000 * answer.last.total / answer.next.min) / 10, JSON.stringify([k.ptGhost, answer.last.total, answer.next.min]));
     check(P + 'one line a source, performance for a leader only', k.ptRows.length === (who === 'leader' ? 4 : 3) && /^Simu/.test(k.ptRows[0]) && /Kazi/.test(k.ptRows[1])
       && (who === 'leader') === k.ptRows.some(r => /^Utendaji/.test(r)), JSON.stringify(k.ptRows));
     check(P + 'what is next, with a bar towards it', k.pts.includes('Inayofuata: ' + answer.next.level + ' ukifika ' + answer.next.min + ' (bado ' + answer.next.gap + ')') && !/Next: /.test(k.pts) && parseFloat(k.ptBar) > 0, JSON.stringify([k.pts, k.ptBar]));
@@ -439,7 +452,7 @@ for (const [width, height] of [[390, 780], [360, 640]]) {
   await x.page.click('#callStars');
   await x.page.waitForTimeout(300);
   const k = await cardState(x.page);
-  check('D2 360 px below the first level: the star word, and under it the level the person is at', k.level === 'Chini' && k.lvl === 'Ngazi yako wiki hii Bado huna ngazi' && k.cut === 0, JSON.stringify([k.level, k.lvl, k.cut]));
+  check('D2 360 px below the first level: the star word of today, and in this week\'s box that no points level is held yet', k.level === 'Chini' && k.lvl === 'Ngazi ya pointi Bado huna ngazi' && k.cut === 0, JSON.stringify([k.level, k.lvl, k.cut]));
   await keep(x.page, 'call-stars-points-not-yet-360.png');
   await x.ctx.close();
 }
