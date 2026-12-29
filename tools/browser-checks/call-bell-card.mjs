@@ -278,6 +278,19 @@ for (const w of [390, 360]) {
   check('7 a tap on the item with no REF asks nothing and opens nothing', since(n0).length === 0 && await bellStill(page) && (await cardOf(page)) === null, since(n0).join(','));
   await ctx.close();
 }
+// 11. a customer the phone does NOT hold yet (the app just opened, the Def tab never visited) whose guarantor the search finds in the register: the card still has the guarantor's SMS
+{
+  const { page, ctx } = await open(390);
+  await openBell(page);
+  const n0 = REQS.length;
+  await tapItem(page, '603');
+  await waitCard(page);
+  await page.waitForTimeout(500);
+  const g = await page.evaluate(() => { const a = document.querySelector('#sheet .sheet-card .gsms'); return a ? a.getAttribute('href') : ''; });
+  check('11 a searched card has the guarantor\'s SMS button, to the guarantor, with the arrears', g.startsWith('sms:+255715000603?body=') && decodeURIComponent(g).includes('48,000') && decodeURIComponent(g).includes('MDHAMINI WA 603'), g.slice(0, 160));
+  check('11 and it asked the search only (a defaulter needs no list)', since(n0).filter(x => /api_callFind/.test(x)).length === 1 && !since(n0).some(x => /api_callList/.test(x)), since(n0).join(','));
+  await ctx.close();
+}
 check('10 no page error', errs.length === 0, errs.join(' | '));
 
 await browser.close(); srv.close(); console.warn = warn;

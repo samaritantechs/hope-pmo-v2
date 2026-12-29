@@ -2021,7 +2021,7 @@ var CACHE_LS_KEY = 'hcListCache_v1';
 /* THIS PAGE'S OWN BUILD -- bump it on every change to this file, as app.html's BUILD is bumped.
    api_callBoot reports the one the server has (callBuild); when they differ this page reloads
    itself past every cache the next time it is put away -- see buildNote_. */
-var CALL_BUILD = '2026-12-29-e';
+var CALL_BUILD = '2026-12-29-f';
 var BOOT_LS_KEY = 'hcBoot_v1';
 /* WHERE THE OFFICER WAS, ACROSS A REBIRTH OF THE WHOLE PAGE. Android throws this page away
    during a phone call on the cheap handsets -- exactly the moment an officer is mid-customer
@@ -3605,14 +3605,18 @@ function bellCard_(ref, el){
   BELL_ASKING_[ref] = true;
   if (el) el.classList.add('busy');
   srv('api_callFind', DEV, ref).then(function(d){
-    delete BELL_ASKING_[ref];
-    if (el) el.classList.remove('busy');
     if (!d || d.ok === false) throw new Error(d && d.error === 'DEVICE_NOT_REGISTERED'
       ? 'Simu hii haijasajiliwa. / This handset is not registered.'
       : 'Imeshindikana kupakia. / Could not load.');
-    if (!BELL_OPEN) return;                     // the bell was closed while the card was being asked for: nothing to open under the officer
     var hit = null;
     (d.rows || []).forEach(function(x){ if (!hit && String(x.ref) === ref) hit = x; });
+    // A customer on an Expected sheet comes back from the search with no arrears, so the card lacked the guarantor's SMS button that the list's card has (29 Dec). Such a card is looked for in
+    // the officer's own lists first, loaded as the search box loads them (kept for the tabs afterwards). Only for such a card: a defaulter's card has its arrears already, nothing is loaded.
+    return hit && hit.amt == null && hit.src === 'EXP' ? ensureAllSources_().then(function(){ return bellRowOf_(ref) || hit; }) : hit;
+  }).then(function(hit){
+    delete BELL_ASKING_[ref];
+    if (el) el.classList.remove('busy');
+    if (!BELL_OPEN) return;                     // the bell was closed while the card was being asked for: nothing to open under the officer
     if (!hit) { toast('Mteja huyu hayupo kwenye vitabu vyako sasa. / This customer is not in your books now.', true); return; }
     BELL_OPEN = false;
     openSheet(ref, hit);

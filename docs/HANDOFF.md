@@ -21461,3 +21461,13 @@ Since Part 344 the button read the language the screen was in (SW on a Swahili s
 **3. Built.** A button on the pilot card, "Average by role, last 3 weeks". `pointsRoleAverages` (tabs `pointsrep`/`accomrep`) works out each of the three finished weeks afresh by the Points report's own rules and today's weights, one week after another (each held a minute under the report's own cache name), leaves out the blacklisted and the unmeasured, and gives each role's people and average for each week; the last column is the average of a person's weekly total across the weeks whose calls are still held. A week whose calls the book no longer holds is marked † and left out of that column. Nothing is written or paid, nothing is on `/api/upload` or `/api/call`, no SQL. The helper's points card says it. `BUILD 2026-12-29-m`.
 
 **4. Checked.** `npm test`; the browser check `portal-points`.
+
+## Part 361 -- "a card opened from notification doesnt have guarantor sms button" (29 Dec 2026)
+
+**1. The order** (29 Dec; ledger A239). "and also: a card opened from notification doesnt have guarantor sms button".
+
+**2. Why.** A tap on a notification looks for the customer in the lists the phone already holds; when none holds them (the app just opened) it asks the search (`api_callFind`). The search's card is built from the phone index, which keeps ONE name for each phone number (customers first), so a guarantor who shares a number with someone else is missing from it: no guarantor call and no SMS. And an Expected customer comes back with no arrears at all (`amt: null`), so the SMS has nothing to say.
+
+**3. Built.** The register read the search already makes takes `guarantor_name, guarantor_contact` too, and a defaulter's card uses them. A customer on an Expected sheet, whose card comes back with no arrears, is looked for in the officer's own lists first (`ensureAllSources_`, the search box's loader: today, tomorrow and Def, only those not loaded), and the list's card opens when a list has them. A defaulter's card loads nothing more. The portal's Expected rows (`findCustomer`) carry the guarantor too. The extra reads on `/api/call` (CLAUDE.md section 1) happen only on a tap on an Expected customer's notification while their lists are not loaded, and are the ones the search box makes and the tabs keep. `CALL_BUILD 2026-12-29-f`; no SQL; nothing on `/api/upload`.
+
+**4. Checked.** `npm test` (`test/bell-card.test.mjs`: a shared guarantor number, an Expected customer and the portal's row, each through the real doors; the search test was seen to fail without the fix); the browser check `call-bell-card`.
