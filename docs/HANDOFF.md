@@ -21310,6 +21310,8 @@ Only a column's place changed: no cell, no figure and no read. Where one column 
   which of the two comes down is asked of the owner, not chosen.
 - Checked: `test/own-ladders-sql.test.mjs`; `tools/db-checks/own-ladders.mjs` on a PostgreSQL from `db/schema.sql` (not locked: nothing changes; locked: the five ladders read as
   pasted through `pointsLaddersOf`, every other ladder and setting as before, the condition kept, the undo restores); `tools/paste-checks/typed-paste.mjs`.
+- **Run on 29 Dec:** the owner's answer was DONE; the five read as pasted (up to 50,000; RECOVERY OFFICER up to 25,000).
+- `db/RUN-ME-109` lists RUN-ME-139 by the table it keeps (`settings_before_139`), now twenty-six rows. The table is made even on a NOT DONE answer, and the row's words say so.
 
 ## Part 353 -- "The language button should be vice versa": it names the language a press gives (29 Dec 2026)
 
