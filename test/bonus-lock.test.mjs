@@ -38,12 +38,13 @@ const RAW = {
 };
 const standing = (_s, a) => a.p_from.flatMap((from, i) => (DAYS.includes(from) ? [{ from_date: from, as_of: a.p_to[i], team: 'KONGOWE', initial: 100000, current: 10000, recovered: 90000 }] : []));
 const good = (team, week) => [PM('sales', team, 90, week), PM('collection', team, 90, week), PM('recovery', team, 90, week)];
-/* THE POINTS LOCK ONLY ON THE OWNER'S FINAL WORD (handbook Part 365): these tests of the lock run as after it (POINTS_LOCK_FROM before the oldest week here); the tests of the open points, at the end,
-   run as the system stands, with no such row. */
+/* NOTHING LOCKS UNTIL THE OWNER'S FINAL WORD (handbook Parts 365 and 367): these tests of the lock run as after it (POINTS_LOCK_FROM and ACCOM_LOCK_FROM before the oldest week here); the tests of the
+   open weeks, at the end, run as the system stands, with no such rows. */
 const FINAL = { key: 'POINTS_LOCK_FROM', value: '2026-11-30' };
+const ACCOM_FINAL = { key: 'ACCOM_LOCK_FROM', value: '2026-11-30' };
 const OPEN_SETTINGS = [{ key: 'ACCOMMODATION_BENCHMARKS', value: JSON.stringify(BENCH) }, { key: 'POINTS_LADDERS', value: JSON.stringify({ '*': LADDER }) }, ...RAW.settings];
 const book = (over = {}) => ({
-  settings: [...OPEN_SETTINGS, FINAL],
+  settings: [...OPEN_SETTINGS, FINAL, ACCOM_FINAL],
   repayment_snapshots: RAW.repayment_snapshots.map(r => ({ ...r })), loans: RAW.loans.map(r => ({ ...r })),
   accommodation_payouts: [], points_payouts: [], points_call_weeks: [], bonus_weeks: [],
   teams: [T('KONGOWE', { gmo: 'GRACE GMO', manager: 'MUSA MANAGER' })],
@@ -179,7 +180,7 @@ test('THE CALLS A PHONE SENT THIS MORNING ARE IN THE LOCK: the log is read while
 });
 
 test('NOTHING TO LOCK UNTIL THERE IS SOMETHING TO JUDGE BY: no ladder and no benchmark, no lock; one set later judges the week', async () => {
-  const db = mkdb({ settings: [] });
+  const db = mkdb({ settings: [{ ...ACCOM_FINAL }] });
   assert.deepEqual(await lockDueWeeks(db, MONDAY_LATE), { ok: true, locked: [] });
   await bench(db, 'GMO', BENCH.GMO);
   assert.deepEqual(kept(db), [], 'a book with no benchmark yet locks nothing when the first one is saved');
@@ -341,7 +342,8 @@ test('A WEEK LOCKED WITHOUT EARLY COL shows it from that week\'s initial sheets,
 
 /* ---- THE POINTS ARE OPEN (handbook Part 365; the owner, 29 Dec 2026: "points must never be Locked until i reach the final decision when ill be satisfied and display amounts in the cards") ---- */
 const LATER = Date.parse('2026-12-23T09:00:00Z');       // Wednesday of the second week after WEEK: the call log no longer holds it
-const open = (over = {}, board = { w: BOARD }) => fakeDb(book({ settings: OPEN_SETTINGS.map(r => ({ ...r })), ...over }),
+/* the points open and the accommodation locking: the two words are given apart */
+const open = (over = {}, board = { w: BOARD }) => fakeDb(book({ settings: [...OPEN_SETTINGS.map(r => ({ ...r })), { ...ACCOM_FINAL }], ...over }),
   { rpc: { call_board_rollup: () => (board.w ? { w: board.w, t: [], min: 5, pf: true } : null), recovery_standing: standing } });
 const weights = (db, calls, now) => portalApi(db, ADMIN, 'pointsConfigSave', { what: 'weights', weights: { calls, performance: 1, perfCap: 100, checklist: 2, checklistLate: 1, followup: 5, followupPaid: 5 } }, now);
 const asha = r => byName(r)['ASHA OFFICER'];
@@ -395,7 +397,7 @@ test('LOCK AGAIN leaves the points open, and from the Monday named in POINTS_LOC
   const db = open();
   await lockDueWeeks(db, MONDAY_LATE);
   assert.deepEqual((await portalApi(db, ADMIN, 'bonusLockAgain', { weekOf: WEEK }, WED)).locked, ['accom']);
-  const final = open({ settings: [...OPEN_SETTINGS.map(r => ({ ...r })), { key: 'POINTS_LOCK_FROM', value: WEEK }] });
+  const final = open({ settings: [...OPEN_SETTINGS.map(r => ({ ...r })), { ...ACCOM_FINAL }, { key: 'POINTS_LOCK_FROM', value: WEEK }] });
   assert.deepEqual((await lockDueWeeks(final, MONDAY_LATE)).locked.sort(), [OLDER + ' accom', WEEK + ' accom', WEEK + ' points']);
   await ladder(final, TRIPLE);
   assert.deepEqual([(await report(final)).lock.state, asha(await report(final)).amount], ['locked', 5000]);
@@ -417,4 +419,33 @@ test('A RECORD WRITTEN BEFORE EARLY COL: scored again, each leader gets that wee
   const before = total(await portalApi(db, ADMIN, 'hopeAdminWatch', {}, LATER));
   await portalApi(db, ADMIN, 'pointsConfigSave', { what: 'weights', weights: { calls: 1, performance: 2, perfCap: 150, checklist: 2, checklistLate: 1, followup: 5, followupPaid: 5 } }, LATER);
   assert.ok(total(await portalApi(db, ADMIN, 'hopeAdminWatch', {}, LATER)) > before, 'and the watch scores it by the new weights');
+});
+
+/* ---- NOR IS ACCOMMODATION LOCKED WHILE IT IS TESTED (handbook Part 367; the owner, 29 Dec 2026, "Should accommodation also stop locking while you're testing?" - "yes") ---- */
+const untested = (over = {}) => fakeDb(book({ settings: OPEN_SETTINGS.map(r => ({ ...r })), ...over }), { rpc: { call_board_rollup: () => ({ w: BOARD, t: [], min: 5, pf: true }), recovery_standing: standing } });
+
+test('OPEN ACCOMMODATION IS NEVER LOCKED: the job locks nothing, a new benchmark moves last week at once on the list and the leader\'s own tab, and a lock kept before is not read', async () => {
+  const db = untested();
+  assert.deepEqual((await lockDueWeeks(db, MONDAY_LATE)).locked, []);
+  assert.equal(db._dump('bonus_weeks').filter(r => r.kind === 'accom').length, 0);
+  const before = await accom(db);
+  assert.deepEqual([before.lock.state, before.accomOpen], ['open', true]);
+  await bench(db, 'MANAGER', { sales: 80, collection: 80, recovery: 80, amount: 70000 });
+  const after = await accom(db);
+  assert.equal(byName(after)['MUSA MANAGER'].amount, 70000);
+  await assert.rejects(portalApi(db, ADMIN, 'bonusLockAgain', { weekOf: WEEK }, WED), /Nothing is locked while the figures are being tested/);
+  const earners = await portalApi(db, FINANCE, 'bonusReport', { weekOf: WEEK }, WED);
+  assert.deepEqual([earners.pointsOpen, earners.accomOpen, earners.lock.state], [true, true, 'open']);
+  // a week locked before (with other figures) is not read back while accommodation is open
+  const kept = untested({ bonus_weeks: [{ week_start: WEEK, kind: 'accom', locked_at: '2026-12-21T01:05:00Z', locked_by: 'auto', data: { rows: [{ role: 'MANAGER', name: 'MUSA MANAGER', teams: 'KONGOWE', met: true, amount: 1 }], bench: {} } }] });
+  assert.notEqual(byName(await accom(kept))['MUSA MANAGER'].amount, 1);
+});
+
+test('ACCOM_LOCK_FROM is the accommodation\'s own word: it locks from that Monday while the points stay open', async () => {
+  const db = fakeDb(book({ settings: [...OPEN_SETTINGS.map(r => ({ ...r })), { key: 'ACCOM_LOCK_FROM', value: WEEK }] }), { rpc: { call_board_rollup: () => ({ w: BOARD, t: [], min: 5, pf: true }), recovery_standing: standing } });
+  assert.deepEqual((await lockDueWeeks(db, MONDAY_LATE)).locked, [WEEK + ' accom']);
+  assert.equal((await accom(db)).lock.state, 'locked');
+  assert.equal((await accom(db, WED, OLDER)).lock.state, 'open');
+  const earners = await portalApi(db, FINANCE, 'bonusReport', { weekOf: WEEK }, WED);
+  assert.deepEqual([earners.lock.state, earners.lock.only, earners.accomOpen], ['locked', 'accom', false]);
 });

@@ -606,7 +606,7 @@ test('PMO COLLECTION AND LEGAL are on the benchmark card, listed once they have 
     performance_records: ['KONGOWE', 'MBEZI'].flatMap(t => [PM('sales', t, 90, 100), PM('collection', t, 90, 100), PM('recovery', t, 90, 100)]),
   }));
   const card = await portalApi(db, ADMIN, 'accommodationBenchGet', {}, NOW);
-  assert.deepEqual(card.roles.slice(-2), ['PMO COLLECTION', 'LEGAL']);
+  assert.deepEqual(card.roles.slice(-3), ['PMO COLLECTION', 'LEGAL', 'FIELD OFFICER']);
   const r = await portalApi(db, FINANCE, 'accommodationReport', {}, NOW);
   assert.deepEqual(r.rows.map(x => [x.role, x.name, x.teams, x.met, x.amount]).sort(),
     [['LEGAL', 'LAILA LAWYER', 'MBEZI', true, 20000], ['PMO COLLECTION', 'PETER COLLECTOR', 'KONGOWE', true, 30000]]);
@@ -630,4 +630,75 @@ test('A PAST WEEK IS ITS PMO COLLECTION OFFICER\'S THEN, and no PMO Collection o
   const r = await portalApi(db, FINANCE, 'accommodationReport', {}, later);
   assert.equal(r.weekOf, week);
   assert.deepEqual(r.rows.map(x => [x.name, x.met, x.onboarding.state]), [['COLETHA PMO', true, 'exempt']]);
+});
+
+/* ---------------- the roles that are no column of Teams & Staff (handbook Part 367; the owner, 29 Dec 2026: "as i see the roles at stars bonus benchmarks ni need them at accomodation too") ---------------- */
+test('FIELD OFFICERS AND THE OTHER ROLES WITH NO COLUMN OF TEAMS & STAFF are on the benchmark card and judged person by person on the team their phone is registered to', async () => {
+  const b = { sales: 80, collection: 80, recovery: 80, amount: 10000 };
+  const phone = (name, team, over = {}) => ({ user_id: 'U' + name + team + (over.staff_id || ''), name, team, role: 'FIELD OFFICER', is_leader: false, leader_teams: null, active: true, staff_id: null,
+    registered_at: '2026-11-02T06:00:00.000Z', last_sync: '2026-12-09T06:00:00.000Z', ...over });
+  const db = fakeDb(book({
+    settings: [{ key: 'ACCOMMODATION_BENCHMARKS', value: JSON.stringify({ 'FIELD OFFICER': b }) }],
+    call_users: [
+      phone('ASHA OFFICER', 'KONGOWE'),
+      phone('ASHA OFFICER', 'MBEZI', { user_id: 'Uold', last_sync: '2026-11-20T06:00:00.000Z' }),     // her old phone: the freshest one says her team
+      phone('BEN OFFICER', 'MBEZI', { role: 'OFFICER' }),
+      phone('JUMA OFFICER', 'KONGOWE', { staff_id: 'A1' }),
+      phone('JUMA OFFICER', 'MBEZI', { staff_id: 'B2' }),
+      phone('OFF OFFICER', 'KONGOWE', { active: false }),
+      phone('GONE OFFICER', 'KONGOWE', { last_sync: '2026-12-01T06:00:00.000Z' }),                   // nothing sent since that week began
+      phone('NEW OFFICER', 'KONGOWE', { registered_at: '2026-12-15T06:00:00.000Z', last_sync: '2026-12-15T07:00:00.000Z' }),
+      phone('HOMELESS OFFICER', null),
+      phone('GRACE GMO', 'KONGOWE'),                                                               // Teams & Staff names her: judged there
+      phone('(unknown)', 'KONGOWE'),
+      phone('DATA PERSON', 'KONGOWE', { role: 'PMO-DATA' }),
+      phone('OPS PERSON', 'KONGOWE', { role: 'OPERATIONS MANAGER' }),                               // a column of the sheet by another name: not a role of its own
+    ],
+    performance_records: [PM('sales', 'KONGOWE', 90, 100), PM('collection', 'KONGOWE', 90, 100), PM('recovery', 'KONGOWE', 90, 100),
+      PM('sales', 'MBEZI', 50, 100), PM('collection', 'MBEZI', 50, 100), PM('recovery', 'MBEZI', 50, 100)],
+  }));
+  const card = await portalApi(db, ADMIN, 'accommodationBenchGet', {}, NOW);
+  assert.deepEqual(card.roles.slice(-2), ['FIELD OFFICER', 'PMO-DATA']);
+  assert.deepEqual(card.phoneRoles, ['FIELD OFFICER', 'PMO-DATA']);
+  const r = await portalApi(db, FINANCE, 'accommodationReport', {}, NOW);
+  assert.equal(r.accomOpen, true);
+  assert.deepEqual(r.rows.map(x => [x.role, x.name, x.teams, x.met, x.amount]), [
+    ['FIELD OFFICER', 'ASHA OFFICER', 'KONGOWE', true, 10000],
+    ['FIELD OFFICER', 'BEN OFFICER', 'MBEZI', false, 10000],
+    ['FIELD OFFICER', 'JUMA OFFICER (KONGOWE)', 'KONGOWE', true, 10000],
+    ['FIELD OFFICER', 'JUMA OFFICER (MBEZI)', 'MBEZI', false, 10000],
+  ]);
+  assert.ok(r.rows.every(x => x.onboarding.state === 'exempt'), 'no appointment letter is asked of them');
+  // the officer's own tab, signed in with the team code and their staff ID, reads the same verdict
+  const officer = { code: 'KON 1', name: 'KONGOWE · F.O', role: 'FIELD OFFICER', teams: ['KONGOWE'], teamCode: true, person: { id: 'S1', name: 'ASHA OFFICER' }, tabs: ['accom'] };
+  const mine = await portalApi(db, officer, 'accommodationMine', {}, NOW);
+  assert.deepEqual([mine.enrolled, mine.role, mine.met, mine.teams, mine.sales], [true, 'FIELD OFFICER', true, ['KONGOWE'], 90]);
+  // a role with no benchmark is not enrolled; a role the card does not offer is refused
+  assert.equal((await portalApi(db, { ...officer, role: 'PMO-DATA' }, 'accommodationMine', {}, NOW)).enrolled, false);
+  await assert.rejects(portalApi(db, ADMIN, 'accommodationBenchSave', { role: 'OPERATIONS MANAGER', bench: b }, NOW), /Pick a role from the list/);
+  await portalApi(db, ADMIN, 'accommodationBenchSave', { role: 'PMO-DATA', bench: b }, NOW);
+  const two = await portalApi(db, FINANCE, 'accommodationReport', {}, NOW);
+  assert.deepEqual(two.rows.filter(x => x.role === 'PMO-DATA').map(x => [x.name, x.met]), [['DATA PERSON', true]]);
+  // marked paid, it reads paid: the mark is kept by week, role and name like everybody's
+  await portalApi(db, FINANCE, 'accommodationMarkPaid', { periodStart: r.weekOf, role: 'FIELD OFFICER', name: 'ASHA OFFICER' }, NOW);
+  const paid = await portalApi(db, FINANCE, 'accommodationReport', {}, NOW);
+  assert.deepEqual(paid.rows.filter(x => x.paid).map(x => x.name), ['ASHA OFFICER']);
+});
+
+test('A LOCKED WEEK OF A PHONE ROLE shows each person their own row, and a person who was not on it is told so, never shown a team mate\'s', async () => {
+  const b = { sales: 80, collection: 80, recovery: 80, amount: 10000 };
+  const phone = (name, over = {}) => ({ user_id: 'U' + name, name, team: 'KONGOWE', role: 'FIELD OFFICER', is_leader: false, leader_teams: null, active: true, staff_id: null,
+    registered_at: '2026-11-02T06:00:00.000Z', last_sync: '2026-12-14T06:00:00.000Z', ...over });
+  const { lockDueWeeks } = await import('../api/_lib/portal-core.js');
+  const db = fakeDb(book({
+    settings: [{ key: 'ACCOMMODATION_BENCHMARKS', value: JSON.stringify({ 'FIELD OFFICER': b }) }, { key: 'ACCOM_LOCK_FROM', value: LAST_WEEK }],
+    call_users: [phone('ASHA OFFICER'), phone('LATE OFFICER', { registered_at: '2026-12-15T06:00:00.000Z' })], bonus_weeks: [],
+    performance_records: [PM('sales', 'KONGOWE', 90, 100), PM('collection', 'KONGOWE', 90, 100), PM('recovery', 'KONGOWE', 90, 100)],
+  }));
+  assert.ok((await lockDueWeeks(db, NOW)).locked.includes(LAST_WEEK + ' accom'));
+  const mine = name => portalApi(db, { code: 'KON 1', name: 'KONGOWE · F.O', role: 'FIELD OFFICER', teams: ['KONGOWE'], teamCode: true, person: { id: 'S', name }, tabs: ['accom'] }, 'accommodationMine', {}, NOW);
+  const asha = await mine('ASHA OFFICER');
+  assert.deepEqual([asha.locked, asha.met, asha.lockedOut === true], [true, true, false]);
+  const late = await mine('LATE OFFICER');
+  assert.deepEqual([late.locked, late.met, late.lockedOut], [true, null, true]);
 });

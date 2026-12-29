@@ -140,7 +140,7 @@ function accomCols_(){
    bonus.js, which both lists load before they draw. */
 if (typeof words_ === 'function') words_({
   'Amount': 'Kiasi', 'Met': 'Imefikiwa', 'Not met': 'Haijafikiwa', '{n} enrolled': '{n} wameandikishwa', '{n} met the benchmark': '{n} wamefikia kiwango',
-  'tap a row to see the leader\'s card': 'gusa safu kuona kadi ya kiongozi', 'tap a row to mark paid or take it back': 'gusa safu kuweka imelipwa au kubatilisha',
+  'tap a row to see their card': 'gusa safu kuona kadi yake', 'tap a row to mark paid or take it back': 'gusa safu kuweka imelipwa au kubatilisha',
   /* a leader's card */
   'Not measured yet': 'Bado haijapimwa',
   'Accommodation is withheld: the appointment letter and the training confirmation are not both in on Hope Admin. Once both are in, the week is judged on its figures.': 'Malazi hayatolewi: hati ya uteuzi na uthibitisho wa mafunzo havijakamilika kwenye Hope Admin. Vikikamilika, wiki huhukumiwa kwa takwimu zake.',
@@ -153,14 +153,14 @@ if (typeof words_ === 'function') words_({
   'Your role ({r}) has no accommodation benchmark set by the admin, so you are not enrolled in the weekly payout.': 'Wadhifa wako ({r}) haujawekewa kiwango cha malazi na admin, kwa hiyo huingii kwenye malipo ya kila wiki.',
   'Your role does not take part in weekly accommodation.': 'Wadhifa wako hauingii kwenye malazi ya kila wiki.',
   /* the supervising view */
-  'Weekly amount (TZS)': 'Malipo ya wiki (TZS)', 'Leaders': 'Viongozi', 'Not enrolled, no benchmark: {l}': 'Hawajaandikishwa, hawana kiwango: {l}', 'supervising': 'usimamizi',
-  'You supervise: here is every enrolled leader, for the last full week (the same one their own cards show), by the same figures as Finance\'s list. Tap a row to see the leader\'s card.': 'Unasimamia: hapa kuna kila kiongozi aliyeandikishwa, kwa wiki iliyopita kamili (ile ile ya kadi zao), kwa takwimu zile zile za orodha ya Fedha. Gusa safu kuona kadi ya kiongozi.',
+  'Weekly amount (TZS)': 'Malipo ya wiki (TZS)', 'People': 'Watu', 'Not enrolled, no benchmark: {l}': 'Hawajaandikishwa, hawana kiwango: {l}', 'supervising': 'usimamizi',
+  'You supervise: here is everyone enrolled, for the last full week (the same one their own cards show), by the same figures as Finance\'s list. Tap a row to see their card.': 'Unasimamia: hapa kuna kila aliyeandikishwa, kwa wiki iliyopita kamili (ile ile ya kadi zao), kwa takwimu zile zile za orodha ya Fedha. Gusa safu kuona kadi yake.',
   'The accommodation benchmarks row in Settings cannot be read: every role shows with no benchmark.': 'Safu ya viwango vya malazi kwenye Settings haisomeki: kila wadhifa unaonekana bila kiwango.',
   'roles with a benchmark: {n}': 'nyadhifa zenye kiwango: {n}', 'TZS {n} on Monday': 'TZS {n} Jumatatu', 'Did not meet it': 'Hawajafikia',
   '{n} of them withheld by Hope Admin': '{n} kati yao wamezuiwa na Hope Admin',
-  'No leader is enrolled for that week: no role has a benchmark, or no team names a leader of a role that has one.': 'Hakuna kiongozi aliyeandikishwa wiki hiyo: hakuna wadhifa wenye kiwango, au hakuna timu inayomtaja kiongozi wa wadhifa wenye kiwango.',
+  'Nobody is enrolled for that week: no role has a benchmark, or nobody holds a role that has one.': 'Hakuna aliyeandikishwa wiki hiyo: hakuna wadhifa wenye kiwango, au hakuna mtu mwenye wadhifa wenye kiwango.',
   'Accommodation report: other weeks, paying and the benchmarks': 'Ripoti ya malazi: wiki nyingine, kulipa na viwango',
-  'This is the card this leader reads on their own Accommodation tab. Paying is done on the Accommodation report.': 'Hii ndiyo kadi anayoiona kiongozi huyu kwenye Malazi yake. Kulipa hufanyika kwenye Ripoti ya malazi.',
+  'This is the card this person reads on their own Accommodation tab. Paying is done on the Accommodation report.': 'Hii ndiyo kadi anayoiona mtu huyu kwenye Malazi yake. Kulipa hufanyika kwenye Ripoti ya malazi.',
   /* Finance's list */
   'Payout for the week': 'Kiasi cha wiki hiyo', 'if everyone who met it is paid': 'ikiwa wote waliofikia wamelipwa',
   'The week is not over: this is so far, nothing is paid yet.': 'Wiki bado haijaisha: hii ni hadi sasa, hakuna cha kulipa bado.',
@@ -168,6 +168,7 @@ if (typeof words_ === 'function') words_({
   /* the admin's benchmark card */
   'The accommodation benchmarks row in Settings cannot be read: every role shows with no benchmark until you save here or correct it in Settings.': 'Safu ya viwango vya malazi kwenye Settings haisomeki: kila wadhifa unaonekana bila kiwango hadi uhifadhi hapa au uirekebishe kwenye Settings.',
   'has a benchmark': 'ina kiwango', 'Accommodation benchmark': 'Kiwango cha malazi', 'Role {r} is enrolled.': 'Wadhifa {r} ameandikishwa.',
+  'Each person in this role is judged on the results of the team their phone is registered to; a phone not used since that week began is left out.': 'Kila mtu wa wadhifa huu anapimwa kwa matokeo ya timu ambayo simu yake imesajiliwa; simu isiyotumika tangu wiki hiyo ianze haiwekwi.',
   'Role {r} is not enrolled: fill in and save to enrol.': 'Wadhifa {r} hajaandikishwa: jaza na uhifadhi ili aandikishwe.',
   'Sales target (%)': 'Sales (%)', 'Collection target (%)': 'Collection (%)', 'Recovery target (%)': 'Recovery (%)', 'Early Col target (%, blank: not judged)': 'Early Col (%, tupu: haihukumiwi)',
   'Remove from accommodation': 'Ondoa kwenye malazi',
@@ -190,7 +191,7 @@ function accomBenchLines_(b, n){
   }).join('');
   return (on.length
       ? '<div class="scroll" style="margin-top:10px"><table class="tbl" id="accomWatchBench"><thead><tr><th>' + esc(t('Role')) + '</th><th class="r">' + esc(t('Sales')) + '</th><th class="r">' + 'Early Col' + '</th><th class="r">' + esc(t('Collection')) + '</th>'
-        + '<th class="r">' + esc(t('Recovery')) + '</th><th class="r">' + esc(t('Weekly amount (TZS)')) + '</th><th class="r">' + esc(t('Leaders')) + '</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+        + '<th class="r">' + esc(t('Recovery')) + '</th><th class="r">' + esc(t('Weekly amount (TZS)')) + '</th><th class="r">' + esc(t('People')) + '</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
       : '')
     + (off.length ? '<div id="accomWatchOff" style="margin-top:8px;font-size:12px;line-height:1.45;color:var(--mut)">' + esc(bonusT_('Not enrolled, no benchmark: {l}', { l: off.join(', ') })) + '</div>' : '');
 }
@@ -209,7 +210,7 @@ function accomWatchDraw_(mine, rep, b){
   HEAD = '<div class="card" id="accomWatchCard"><div class="card-h">\ud83c\udfe0 ' + esc(t('Accommodation')) + '<span class="sub">' + esc(t('supervising')) + ' \u00b7 '
       + esc(bonusT_('week of {a}', { a: rep.weekOf + ' \u2192 ' + rep.weekEnd })) + '</span></div>'
     + '<div style="padding:12px 14px">'
-    + '<div class="note">' + esc(t('You supervise: here is every enrolled leader, for the last full week (the same one their own cards show), by the same figures as Finance\'s list. Tap a row to see the leader\'s card.')) + '</div>'
+    + '<div class="note">' + esc(t('You supervise: here is everyone enrolled, for the last full week (the same one their own cards show), by the same figures as Finance\'s list. Tap a row to see their card.')) + '</div>'
     + '<div id="accomWatchOwn" style="margin-top:6px;font-size:12px;line-height:1.45;color:var(--mut)">' + esc(accomOwnWords_(mine)) + '</div>'
     + (b.source === 'invalid' ? '<div class="note bad" style="margin-top:8px">' + esc(t('The accommodation benchmarks row in Settings cannot be read: every role shows with no benchmark.')) + '</div>' : '')
     + (weekNote ? '<div class="note bad" style="margin-top:8px">\u26a0 ' + esc(weekNote) + '</div>' : '')
@@ -221,7 +222,7 @@ function accomWatchDraw_(mine, rep, b){
       + kpi(t('Not measured yet'), money(wait), null)
     + '</div>'
     + accomBenchLines_(b, n)
-    + (rows.length ? '' : '<div class="note" style="margin-top:10px">' + esc(t('No leader is enrolled for that week: no role has a benchmark, or no team names a leader of a role that has one.')) + '</div>')
+    + (rows.length ? '' : '<div class="note" style="margin-top:10px">' + esc(t('Nobody is enrolled for that week: no role has a benchmark, or nobody holds a role that has one.')) + '</div>')
     + '<div style="margin-top:10px"><button class="btn sm ghost" type="button" onclick="return accomWatchReport_()">'
       + esc(t('Accommodation report: other weeks, paying and the benchmarks')) + '</button></div>'
     + '</div></div>';
@@ -231,7 +232,7 @@ function accomWatchDraw_(mine, rep, b){
   S.cols = accomCols_();
   ONROW = function(r){ accomWatchRow_(r, ctx); };
   S.listHead = bonusRoleBox_(rows);          // the role sorter of the three lists (bonus.js)
-  S.foot = accomFoot_(rep.weekOf, rep.weekEnd, rows.length, met, t('tap a row to see the leader\'s card'));
+  S.foot = accomFoot_(rep.weekOf, rep.weekEnd, rows.length, met, t('tap a row to see their card'));
 }
 function accomWatchReport_(){ go('accomrep'); return false; }
 /** One leader of the supervising list: their own card (the builder of their own tab), and under it what only a supervisor is shown: whether Finance has marked the week paid. */
@@ -242,7 +243,7 @@ function accomWatchRow_(r, w){
         sales: r.sales, early: r.early, collection: r.collection, recovery: r.recovery, teams: r.teams, locked: !!(w.lock && w.lock.state === 'locked') }) + '</div>'
     + '<div class="facts" style="margin-top:10px"><div class="frow"><span>' + esc(t('Paid')) + '</span>'
       + (r.paid ? '<b>' + esc((r.paidAt || '').replace('T', ' ').slice(0, 16)) + ' \u00b7 ' + esc(r.paidBy || '\u2014') + '</b>' : '<span class="chip mut">' + esc(t('No')) + '</span>') + '</div></div>'
-    + '<div class="sub" style="margin-top:8px">' + esc(t('This is the card this leader reads on their own Accommodation tab. Paying is done on the Accommodation report.')) + '</div>');
+    + '<div class="sub" style="margin-top:8px">' + esc(t('This is the card this person reads on their own Accommodation tab. Paying is done on the Accommodation report.')) + '</div>');
 }
 
 /* FINANCE'S AUTOMATED WEEKLY LIST: every enrolled leader, company-wide; tap a row to mark
@@ -299,6 +300,7 @@ VIEWS.accomrep = function(){
       + '</div>'
       + (d.current ? '<div class="note bad">' + esc(t('The week is not over: this is so far, nothing is paid yet.')) + '</div>' : '')
       + (d.weekOf < d.lastFull && !bonusHeld_(d) ? '<div class="note">' + esc(t('An earlier week: judged by the benchmarks set today.')) + '</div>' : '')
+      + (bonusAccomOpenNote_(d) ? '<div class="note">' + esc(bonusAccomOpenNote_(d)) + '</div>' : '')
       + (d.payoutsReady === false ? '<div class="note bad">\u26a0 ' + esc(bonusAccomTableNote_(d.payoutsFile, d.note)) + '</div>' : '')
       + (weekNote ? '<div class="note bad">\u26a0 ' + esc(weekNote) + '</div>' : '')
       + bonusTable_(d.amounts);
@@ -331,6 +333,7 @@ function accomBenchPanel_(b){
   var fld = function(id, label, val){ return '<div class="fld"><label>' + esc(label) + '</label><input id="' + id + '" type="number" min="0" step="1" value="' + esc(val == null ? '' : val) + '"></div>'; };
   return '<div class="card" id="accomBenchCard"><div class="card-h">' + esc(t('Accommodation benchmark')) + '<span class="sub">' + esc(t('admin only')) + '</span></div>'
     + '<div style="padding:12px 14px">' + broken + pick
+    + ((b.phoneRoles || []).indexOf(chosen) >= 0 ? '<div class="sub" style="margin:0 0 8px">' + esc(t('Each person in this role is judged on the results of the team their phone is registered to; a phone not used since that week began is left out.')) + '</div>' : '')
     + (cur ? '<div class="sub" style="margin:0 0 8px">' + esc(bonusT_('Role {r} is enrolled.', { r: chosen })) + '</div>'
            : '<div class="note" style="margin:0 0 8px">' + esc(bonusT_('Role {r} is not enrolled: fill in and save to enrol.', { r: chosen })) + '</div>')
     + '<div class="facts" style="max-width:520px">'

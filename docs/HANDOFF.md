@@ -21519,3 +21519,16 @@ Since Part 344 the button read the language the screen was in (SW on a Swahili s
 **3. Last week.** The week of 21 December is locked: a role given a benchmark now shows on it only after "Lock again" on the Accommodation report (until Sunday 3 January). This week shows it at once.
 
 **4. Not built: field officers.** They hold no teams on Teams & Staff; judging them on their own team would be a new rule, so it was asked.
+
+## Part 367 -- accommodation is not locked while it is tested, and its benchmarks take the points' roles (29 Dec 2026)
+
+**1. The orders.** Asked whether accommodation should also stop locking while the owner tests, the answer was "yes". With "I cant see some roles to set accomodation benchmark": "as i see the roles at stars bonus benchmarks ni need them at accomodation too".
+
+**2. The lock (`api/_lib/portal-core.js`).** `accomLocks_` locks only from the Monday in a settings row `ACCOM_LOCK_FROM`, as `pointsLocks_` does (`locksFrom_`); nothing writes it. While open, the Monday job writes no accommodation record (the team results are kept on their own in `performance_records`), "Lock again" has nothing to lock, and Finance's list, a leader's own tab and the earners' list read no lock: every week is judged by today's benchmarks, a lock kept before included. On the final word choose a Monday no earlier than 28 December 2026: the weeks of 14 and 21 December hold old lock rows of both kinds, which the Monday job would keep (`ignoreDuplicates`).
+
+**3. The roles.** `accomRoles_`: the points' own order (`POINTS_ROLE_ORDER`), then any role a registered phone carries that is no column of Teams & Staff (`accomColumnOf_` gives none), and any role that holds a benchmark. Such a role (FIELD OFFICER and the like) is judged person by person (`accomPhoneEntries_`): the registered phones (`call_users`, a leader's too), one row a person (two staff IDs of one name are two rows, shown with their team), on the team their best phone is registered to (a leader's: the teams it holds). Left out: a name Teams & Staff already holds, a lost or switched-off phone, a nameless one, a person first registered after the week ended, and a phone that has sent nothing since that week's Monday. No appointment letter is asked of them. The person's own tab shows their team's figures; on a locked week their own row by name and team, never a team mate's.
+
+**4. The cost.** Every field officer in a team that passes earns the amount, so "Payout for the week" is the figure to read before an amount is settled. The team is the phone's: a phone registered to the wrong team is judged on it. Early Col is read from the week's initial sheets, so clearing December's Expected Repayment reports while unlocked would blank it. Reads added: the list, one read of `call_users` when such a role has a benchmark, and one shared read of the week's team results; the benchmark card, one read of `call_users`. Nothing on `/api/upload` or `/api/call`. No SQL.
+
+**5. Checked.** `npm test`; new checks of the phone roles (`test/accommodation.test.mjs`) and of the open accommodation (`test/bonus-lock.test.mjs`).
+

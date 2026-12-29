@@ -167,7 +167,7 @@ test('THE ADMIN IS SHOWN EVERY ENROLLED LEADER: the last full week by Finance\'s
   assert.deepEqual(J(win.S.cols.map(c => c.key)), ['role', 'name', 'sales', 'early', 'collection', 'recovery', 'met', 'amount', 'paid', 'teams'], 'the columns of Finance\'s list, Early Col before Collection, the teams last');
   assert.equal(typeof win.ONROW, 'function');
   assert.equal(win.S.tail, '');
-  assert.equal(win.S.foot, 'Week 2026-12-07 \u2192 2026-12-13 \u00b7 3 enrolled \u00b7 2 met the benchmark \u00b7 tap a row to see the leader\'s card \u00b7 total row: ~ is the average');
+  assert.equal(win.S.foot, 'Week 2026-12-07 \u2192 2026-12-13 \u00b7 3 enrolled \u00b7 2 met the benchmark \u00b7 tap a row to see their card \u00b7 total row: ~ is the average');
   // the role sorter on the list card's title line (handbook Part 338; test/language-standard.test.mjs holds the sorter itself): one entry for each role the list holds, and every row carries what the core's filter narrows on
   assert.match(win.S.listHead, /^<span class="nojpg" [^>]*><label for="bnRole">Role<\/label><select id="bnRole" data-filter="rolef" /);
   assert.equal([...win.S.listHead.matchAll(/<option /g)].length - 1, new Set(win.S.rows.map(r => r.rolef)).size);
@@ -175,8 +175,8 @@ test('THE ADMIN IS SHOWN EVERY ENROLLED LEADER: the last full week by Finance\'s
   const h = win.HEAD;
   assert.match(h, /^<div class="card" id="accomWatchCard"><div class="card-h">\ud83c\udfe0 Accommodation<span class="sub">supervising \u00b7 week of 2026-12-07 \u2192 2026-12-13<\/span><\/div>/);
   // (the page escapes what it draws: the apostrophes of the sentence travel as &#39; and a person reads them as they were)
-  assert.ok(h.includes('<div style="padding:12px 14px"><div class="note">You supervise: here is every enrolled leader, for the last full week (the same one their own cards show), by the same figures as Finance&#39;s list.'
-    + ' Tap a row to see the leader&#39;s card.</div>'), 'the screen opens on what it is: the supervising list');
+  assert.ok(h.includes('<div style="padding:12px 14px"><div class="note">You supervise: here is everyone enrolled, for the last full week (the same one their own cards show), by the same figures as Finance&#39;s list.'
+    + ' Tap a row to see their card.</div>'), 'the screen opens on what it is: the supervising list');
   assert.ok(/<div id="accomWatchOwn" style="[^"]*color:var\(--mut\)">Your role does not take part in weekly accommodation\.<\/div>/.test(h), 'the admin\'s own line is still said, quietly, under it');
   assert.ok(!/<div class="note">(?:Wadhifa wako|Your role)/.test(h), 'and no longer as the screen\'s one yellow box');
   assert.match(h, /<kpi>Enrolled\|3\|roles with a benchmark: 2\|<\/kpi>/);
@@ -191,8 +191,8 @@ test('THE ADMIN IS SHOWN EVERY ENROLLED LEADER: the last full week by Finance\'s
   await win.VIEWS.accom();
   const k = win.HEAD;
   assert.match(k, /^<div class="card" id="accomWatchCard"><div class="card-h">\ud83c\udfe0 Malazi<span class="sub">usimamizi \u00b7 wiki ya 2026-12-07 \u2192 2026-12-13<\/span><\/div>/);
-  assert.ok(k.includes('<div style="padding:12px 14px"><div class="note">Unasimamia: hapa kuna kila kiongozi aliyeandikishwa, kwa wiki iliyopita kamili (ile ile ya kadi zao), kwa takwimu zile zile za orodha ya Fedha.'
-    + ' Gusa safu kuona kadi ya kiongozi.</div>'));
+  assert.ok(k.includes('<div style="padding:12px 14px"><div class="note">Unasimamia: hapa kuna kila aliyeandikishwa, kwa wiki iliyopita kamili (ile ile ya kadi zao), kwa takwimu zile zile za orodha ya Fedha.'
+    + ' Gusa safu kuona kadi yake.</div>'));
   assert.ok(/<div id="accomWatchOwn" style="[^"]*color:var\(--mut\)">Wadhifa wako hauingii kwenye malazi ya kila wiki\.<\/div>/.test(k));
   assert.match(k, /<kpi>Wameandikishwa\|3\|nyadhifa zenye kiwango: 2\|<\/kpi>/);
   assert.match(k, /<kpi>Wamefikia kiwango\|2\|TZS 90,000 Jumatatu\|good<\/kpi>/);
@@ -218,15 +218,15 @@ test('EACH ROLE\'S BENCHMARK IS SAID with how many of the list each role has, AN
   const linesOf = h => /<table class="tbl" id="accomWatchBench">([\s\S]*?)<\/table>/.exec(h)[1].split('<tr>').slice(1).map(x => x.replace(/<[^>]+>/g, '|').replace(/\|+/g, '|').replace(/^\||\|$/g, ''));
   // the amount's heading carries its unit in both languages now (its Swahili half said "TZS" and its English half did not: handbook Part 340)
   assert.deepEqual(linesOf(win.HEAD), [
-    'Role|Sales|Early Col|Collection|Recovery|Weekly amount (TZS)|Leaders',
+    'Role|Sales|Early Col|Collection|Recovery|Weekly amount (TZS)|People',
     'GMO|100%|\u2014|95%|110%|50,000|1',
     'MANAGER|90%|\u2014|90%|100%|40,000|2',
   ]);
-  assert.ok(/<div id="accomWatchOff" style="[^"]*color:var\(--mut\)">Not enrolled, no benchmark: OPM, RECOVERY OFFICER, CREDIT ANALYST, EXPECTED OFFICER, BIKE OFFICER, PMO COLLECTION, LEGAL<\/div>/.test(win.HEAD));
+  assert.ok(/<div id="accomWatchOff" style="[^"]*color:var\(--mut\)">Not enrolled, no benchmark: OPM, CREDIT ANALYST, RECOVERY OFFICER, EXPECTED OFFICER, BIKE OFFICER, PMO COLLECTION, LEGAL, FIELD OFFICER<\/div>/.test(win.HEAD));
   win.S.lang = 'sw';
   await win.VIEWS.accom();
-  assert.equal(linesOf(win.HEAD)[0], 'Wadhifa|Sales|Early Col|Collection|Recovery|Malipo ya wiki (TZS)|Viongozi', 'the same table in Swahili, the owner\'s three loan words unchanged');
-  assert.ok(/<div id="accomWatchOff" style="[^"]*">Hawajaandikishwa, hawana kiwango: OPM, RECOVERY OFFICER, CREDIT ANALYST, EXPECTED OFFICER, BIKE OFFICER, PMO COLLECTION, LEGAL<\/div>/.test(win.HEAD));
+  assert.equal(linesOf(win.HEAD)[0], 'Wadhifa|Sales|Early Col|Collection|Recovery|Malipo ya wiki (TZS)|Watu', 'the same table in Swahili, the owner\'s three loan words unchanged');
+  assert.ok(/<div id="accomWatchOff" style="[^"]*">Hawajaandikishwa, hawana kiwango: OPM, CREDIT ANALYST, RECOVERY OFFICER, EXPECTED OFFICER, BIKE OFFICER, PMO COLLECTION, LEGAL, FIELD OFFICER<\/div>/.test(win.HEAD));
   // a role whose benchmark is there and which no team names a leader for reads nought, not a blank
   const lone = load(mkdb({ teams: [T('KONGOWE', { gmo: 'GRACE GMO' })] }), ADMIN);
   await lone.win.VIEWS.accom();
@@ -236,9 +236,9 @@ test('EACH ROLE\'S BENCHMARK IS SAID with how many of the list each role has, AN
 test('THE CARD A SUPERVISOR OPENS IS THE CARD THE LEADER READS: the same builder gives the same text for the same person, whatever their week says', async () => {
   const said = {
     en: { met: /<div class="note">Met \u2014 accommodation of TZS [\d,]+ is expected Monday\.<\/div>/, miss: /<div class="note bad">Not met<\/div>/, wait: /<div class="note">Not measured yet<\/div>/, week: 'week of',
-      paid: /<span>Paid<\/span><span class="chip mut">No<\/span>/, own: /This is the card this leader reads on their own Accommodation tab\. Paying is done on the Accommodation report\./ },
+      paid: /<span>Paid<\/span><span class="chip mut">No<\/span>/, own: /This is the card this person reads on their own Accommodation tab\. Paying is done on the Accommodation report\./ },
     sw: { met: /<div class="note">Imefikiwa \u2014 malazi ya TZS [\d,]+ yanatarajiwa Jumatatu\.<\/div>/, miss: /<div class="note bad">Haijafikiwa<\/div>/, wait: /<div class="note">Bado haijapimwa<\/div>/, week: 'wiki ya',
-      paid: /<span>Imelipwa<\/span><span class="chip mut">Hapana<\/span>/, own: /Hii ndiyo kadi anayoiona kiongozi huyu kwenye Malazi yake\. Kulipa hufanyika kwenye Ripoti ya malazi\./ },
+      paid: /<span>Imelipwa<\/span><span class="chip mut">Hapana<\/span>/, own: /Hii ndiyo kadi anayoiona mtu huyu kwenye Malazi yake\. Kulipa hufanyika kwenye Ripoti ya malazi\./ },
   };
   for (const lang of ['en', 'sw']) for (const [who, over, verdict] of [[GRACE, {}, said[lang].met], [MUSA, {}, said[lang].met], [PILI, {}, said[lang].miss], [MUSA, { performance_records: [] }, said[lang].wait]]) {
     const leader = load(mkdb(over), who);
@@ -330,10 +330,10 @@ test('NOBODY ENROLLED IS SAID, with every role named as having no benchmark and 
   await win.VIEWS.accom();
   assert.deepEqual(calls.map(c => c[0]), ['accommodationMine', 'accommodationReport', 'accommodationBenchGet']);
   assert.deepEqual(J([win.S.rows, win.S.cols, win.ONROW, win.S.foot]), [[], [], null, '']);
-  assert.match(win.HEAD, /No leader is enrolled for that week: no role has a benchmark, or no team names a leader of a role that has one\./);
+  assert.match(win.HEAD, /Nobody is enrolled for that week: no role has a benchmark, or nobody holds a role that has one\./);
   assert.match(win.HEAD, /<kpi>Enrolled\|0\|roles with a benchmark: 0\|<\/kpi>/);
   assert.ok(!/accomWatchBench/.test(win.HEAD), 'no empty table of benchmarks');
-  assert.ok(win.HEAD.includes('Not enrolled, no benchmark: OPM, RECOVERY OFFICER, GMO, MANAGER, CREDIT ANALYST, EXPECTED OFFICER, BIKE OFFICER, PMO COLLECTION, LEGAL</div>'), 'all nine roles that can be enrolled');
+  assert.ok(win.HEAD.includes('Not enrolled, no benchmark: GMO, OPM, MANAGER, CREDIT ANALYST, RECOVERY OFFICER, EXPECTED OFFICER, BIKE OFFICER, PMO COLLECTION, LEGAL, FIELD OFFICER</div>'), 'all ten roles that can be enrolled');
   assert.match(win.HEAD, /onclick="return accomWatchReport_\(\)"/, 'and the way to where a benchmark is set');
 });
 
