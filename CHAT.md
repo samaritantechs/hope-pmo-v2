@@ -13,8 +13,8 @@ it falls behind the code.
 **If you are a new chat: this is where the last one stopped. Read all of it, do section 1, and
 carry on. Do not ask the owner to repeat anything that is written here.**
 
-**As of 29 December 2026** — portal `BUILD 2026-12-29-l` · call app `CALL_BUILD 2026-12-29-e` ·
-Android app `versionCode 21` · handbook `docs/HANDOFF.md` up to **Part 359**.
+**As of 29 December 2026** — portal `BUILD 2026-12-29-m` · call app `CALL_BUILD 2026-12-29-e` ·
+Android app `versionCode 21` · handbook `docs/HANDOFF.md` up to **Part 360**.
 
 ---
 
@@ -287,6 +287,7 @@ what was asked, first and directly; say a risk once, briefly; then do it.
 | 29 Dec 2026 | "I want to grant view only hrstaff data tab to role PMO-DATA, so that from now on everyone uses their staff ID and those who fail to do do are told to check with their GMO or PMO Data (a first name, left out here)" | **BUILT (#1085, handbook Part 357, ledger A234): one switch in Settings, OFF until the owner turns it on, makes everybody sign in with their own staff ID, in HOPE Calls and on the portal; whoever fails is told to check with their GMO or PMO Data (PMO Data's first name, typed in Settings, is added to the words, and is in no file). The tab is the owner's tick in Roles & access (HR staff data for PMO-DATA): view-only, no code change. A chat that adds a door a person opens with a code asks `requireOwnId` there, and never asks it of `/api/upload`, of a lost phone or of whoever can open Settings.** |
 | 29 Dec 2026 | "Why isnt early col not filled yet we have the initial reports for the data and each manager should be pivoted their average - in accomodation" | **DONE (#1087, handbook Part 358, ledger A236): a week locked before the Early Col column existed reads it from that week's initial sheets and shows it; Met, the amounts and the other figures stay as locked.** |
 | 29 Dec 2026 | "at stars data - on top show current level b/se down you already said whats next level so replace the below level vocabulary and put what actually a persons level this week is" | **DONE (#1088, handbook Part 359, ledger A237): under the stars the card says the level held this week, or "No level yet" before the first one, never "below BRONZE".** |
+| 29 Dec 2026 | "when you finish: Show me average points earned per users by roles on the last 3 weeks" | **DONE (#1089, handbook Part 360, ledger A238): Points → the pilot card → "Average by role, last 3 weeks" sets the three finished weeks side by side, by role, at today's weights; a week whose calls are no longer held is marked and left out of the last column.** |
 
 ## 3. What a chat can and cannot reach
 
@@ -312,6 +313,8 @@ what was asked, first and directly; say a risk once, briefly; then do it.
 ## 4. Where the work stands
 
 Newest first. `#` numbers are pull requests on `samaritantechs/hope-pmo-v2`.
+
+- **#1089 — Average points by role over the last three finished weeks, one button on the pilot card (29 Dec; handbook Part 360; ledger A238; `api/_lib/portal-core.js` `pointsRoleAverages`, `public/mod/points.js`, the helper's points card, tests; `BUILD 2026-12-29-m`; no SQL; nothing on `/api/upload` or `/api/call`).** Reads only; pays and writes nothing.
 
 - **#1088 — The star card says the level held this week (29 Dec; handbook Part 359; ledger A237; `public/call.html`, the helper's points card, their tests; `CALL_BUILD 2026-12-29-e`; no SQL; nothing on `/api/upload` or `/api/call`).** Before the first level it reads *No level yet*.
 
@@ -2977,6 +2980,8 @@ the old one (never delete: the history stays) and tells the owner.
 - **The helper's card is measured before a word is added to it** (28 Dec, Part 340). The language card rides as the third card of an answer only at 340 characters or under. Naming the converted screens took it to 375; two older sentences were shortened to make room and no fact was dropped. The ready answers have 420 each.
 
 ## 8. Waiting on someone
+
+- **The owner: nothing to run unless they want daily task points (29 Dec).** Their database has no `checklist_entries` table (`db/RUN-ME-048` was never run): the Daily Checklist refuses ticks, task points pay nothing, and a query that reads that table fails on it (one did). The file's statements were pasted in the chat.
 
 - **The owner: switch on the staff ID for everybody when ready (29 Dec; #1085, Part 357). Nothing to run.** (1) Roles & access: tick *HR staff data* for PMO-DATA (view-only; it shows phone, bank account and birth date for the zones their code covers). (2) Settings, *Claudian-PMO: Whom to ask for a code*: PMO Data's first name. (3) Settings, *Who signs in with a staff ID*, third box: Yes. Anyone not on HR staff data, or Inactive, is shut out from then. **Said once:** not tried on the live sites (no access code here).
 

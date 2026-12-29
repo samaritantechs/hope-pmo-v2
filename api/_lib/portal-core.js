@@ -7716,6 +7716,39 @@ async function pointsReport(db, user, args, nowMs) {
     lock: bonusLockState_(w, nowMs, kept, Object.keys(cfg.ladders).length > 0) };
 }
 
+/* THE AVERAGE OF EACH ROLE, LAST THREE FINISHED WEEKS (handbook Part 360). The owner, 29 Dec 2026: "Show me average points earned per users by roles on the last 3 weeks". Each week is worked out afresh
+   by the Points report's own rules and TODAY'S weights, so the weeks compare like with like; a locked week's own page keeps its figures, and nothing is written or paid from this. A week whose calls the
+   book no longer holds says so: its figures lack calls, and it is left out of the average across the weeks. The weeks are read one after another, never together. */
+const ROLE_AVERAGE_WEEKS = 3;
+async function pointsRoleAverages(db, user, args, nowMs) {
+  const last = accomWeekOf(nowMs);
+  const weeks = [];
+  for (let i = ROLE_AVERAGE_WEEKS - 1; i >= 0; i--) weeks.push(addDaysKey(last, -7 * i));
+  const cfg = pointsConfigOf_(await readSettings(db));
+  let earlyAll = null;
+  const earlyShared = () => earlyAll || (earlyAll = earlyRead_(db, weeks[0], addDaysKey(weeks[weeks.length - 1], 4)));
+  const out = [], totals = new Map(), seen = [];
+  for (const week of weeks) {
+    const facts = await cachedAnswer(db, 'pointsFacts|' + week, user, nowMs, () => pointsFactsCompute_(db, week, nowMs, null, null, { earlyShared }));
+    const rows = pointsAssemble_(facts, cfg, new Map()).rows.filter(r => !r.blacklisted && r.total != null);
+    const calls = facts.sources.calls.state, held = calls === 'live' || calls === 'kept';
+    const by = new Map([['ALL', []]]);
+    for (const r of rows) {
+      for (const k of ['ALL', pointsRoleKey(r.role)]) {
+        if (!by.has(k)) by.set(k, []);
+        by.get(k).push(r.total);
+        if (held) { if (!totals.has(k)) totals.set(k, []); totals.get(k).push(r.total); }
+      }
+    }
+    seen.push(by);
+    out.push({ weekOf: week, calls });
+  }
+  const mean = v => (v && v.length ? Math.round((v.reduce((s, x) => s + x, 0) / v.length) * 10) / 10 : null);
+  const rank = k => (k === 'ALL' ? -1 : (i => (i < 0 ? POINTS_ROLE_ORDER.length : i))(POINTS_ROLE_ORDER.indexOf(k)));
+  const roles = [...new Set(seen.flatMap(by => [...by.keys()]))].sort((a, b) => rank(a) - rank(b) || String(a).localeCompare(String(b)));
+  return { weeks: out, rows: roles.map(role => ({ role, byWeek: seen.map(by => (by.has(role) && by.get(role).length ? { people: by.get(role).length, average: mean(by.get(role)) } : null)), average: mean(totals.get(role)) })) };
+}
+
 /** WHAT EACH ROLE CAN EARN IN A WEEK, the table on the Weekly bonus screen (the owner, 24 Dec 2026: "set a table which is amounts earning by role"): each role's accommodation and the money at each
     points level, read by the same two rules that pay them (accomBenchForRole, pointsLadderFor). Settings only: no read of its own. */
 function bonusAmounts_(settings) {
@@ -15692,7 +15725,7 @@ const FN = {
   writeoffList, writeoffCase, writeoffSave, writeoffFileAdd, writeoffFile, writeoffFileRemove, writeoffConfirm, writeoffUnconfirm,
   extraCase, extraSave, extraFileAdd, extraFile, extraFileRemove,
   accommodationMine, accommodationReport, accommodationMarkPaid, accommodationBenchGet, accommodationBenchSave, accommodationBenchClear,
-  pointsReport, pointsMarkPaid, pointsKeepCalls, pointsConfigSave, pointsConfigClear, bonusReport, bonusLockAgain,
+  pointsReport, pointsMarkPaid, pointsKeepCalls, pointsConfigSave, pointsConfigClear, pointsRoleAverages, bonusReport, bonusLockAgain,
   foFeedbackReport, foFeedbackMarkRead, foTrainingAdminList, foTrainingSave, foTraining, foFeedbackSend,
   hopeAdminList, hopeAdminLetterGet, hopeAdminUploadLetter, hopeAdminConfirmTraining, hopeAdminLeaderboard, hopeAdminWatch, financeSummary,
   staffChangeMine, staffChangeAsk, staffChangeWithdraw, hopeAdminChanges, hopeAdminChangeDecide,
@@ -16209,7 +16242,7 @@ const FN_TAB = {
   // open to a holder of EITHER tab (accomrep or pointsrep); only the Settings saves stay the admin's.
   accommodationMine: ['accom'], accommodationReport: ['accomrep', 'pointsrep'], accommodationMarkPaid: ['accomrep', 'pointsrep'],
   accommodationBenchGet: ['accomrep', 'pointsrep', 'settings'], accommodationBenchSave: ['settings'], accommodationBenchClear: ['settings'],
-  pointsReport: ['pointsrep', 'accomrep'], pointsMarkPaid: ['pointsrep', 'accomrep'], pointsKeepCalls: ['pointsrep', 'accomrep'], pointsConfigSave: ['settings'], pointsConfigClear: ['settings'],
+  pointsReport: ['pointsrep', 'accomrep'], pointsRoleAverages: ['pointsrep', 'accomrep'], pointsMarkPaid: ['pointsrep', 'accomrep'], pointsKeepCalls: ['pointsrep', 'accomrep'], pointsConfigSave: ['settings'], pointsConfigClear: ['settings'],
   bonusReport: ['accomrep', 'pointsrep'], bonusLockAgain: ['settings'],
   // FO Feedbacks (portal-core.js, handbook Part 227): the register and the training editor's own list are open to a holder of the
   // fofeedback tab; posting a training note (it reaches every field officer at once) is admin only, the write-off confirm's own rule.

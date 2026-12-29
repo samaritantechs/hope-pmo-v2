@@ -396,6 +396,15 @@ test('THE POINTS REPORT\'S BAR AND PILOT IN EVERY STATE, and the three admin car
     h.draw('the pilot of a person who may not change settings', pilot({ suggest: SUGGEST }, { amount: 29000, people: 3, premium: 0, locked: 0 }));
     h.holds = null;
     h.draw('the pilot with no suggestion and no ladder', pilot({ suggest: null, config: { ...d.config, ladders: {} } }, {}));
+    // the three finished weeks side by side: the button pressed for real, then the two states this book cannot reach (nobody, and a week whose calls are gone)
+    const box = h.box('ptAvg3');
+    win.ptAvg3_({});
+    h.draw('the averages while they are worked out', box.innerHTML);
+    await h.settle();
+    h.draw('the averages', box.innerHTML);
+    h.draw('the averages with nobody', win.ptAvg3Html_({ weeks: [], rows: [] }));
+    h.draw('the averages with a week whose calls are gone', win.ptAvg3Html_({ weeks: [{ weekOf: '2026-12-07', calls: 'gone' }, { weekOf: '2026-12-14', calls: 'kept' }],
+      rows: [{ role: 'ALL', byWeek: [{ people: 3, average: 12.5 }, null], average: 12.5 }, { role: '', byWeek: [null, { people: 1, average: 2 }], average: null }] }));
     assert.equal(win.ptPilot_({ ...d, distribution: {} }), '', 'nobody measured: no pilot card');
     const noRole = pilot({ suggest: null }, {});
     assert.ok(noRole.includes('<td>' + (win.S.lang === 'sw' ? '(wadhifa haujulikani)' : '(role not known)') + '</td>') && !noRole.includes('(none)'), 'the people with no role are named in the language shown, never by the server\'s own key');

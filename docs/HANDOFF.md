@@ -21451,3 +21451,13 @@ Since Part 344 the button read the language the screen was in (SW on a Swahili s
 **3. Built.** Before the first level the box reads "No level yet" / "Bado huna ngazi"; a level held is named as before. With no ladder, or a name held back, it stays silent. The helper's points card says the same. `CALL_BUILD 2026-12-29-e`; no SQL; nothing added to any door.
 
 **4. Checked.** `npm test`; the browser check `portal-call-stars`.
+
+## Part 360 -- "Show me average points earned per users by roles on the last 3 weeks" (29 Dec 2026)
+
+**1. The order** (29 Dec; ledger A238). "when you finish: Show me average points earned per users by roles on the last 3 weeks".
+
+**2. What there was.** The pilot card shows the spread of one week's points for each role (people, lowest, median, average, highest), so three weeks meant stepping back one at a time, and a locked week shows the figures of the rules it was locked under, which cannot be set beside a week worked out today.
+
+**3. Built.** A button on the pilot card, "Average by role, last 3 weeks". `pointsRoleAverages` (tabs `pointsrep`/`accomrep`) works out each of the three finished weeks afresh by the Points report's own rules and today's weights, one week after another (each held a minute under the report's own cache name), leaves out the blacklisted and the unmeasured, and gives each role's people and average for each week; the last column is the average of a person's weekly total across the weeks whose calls are still held. A week whose calls the book no longer holds is marked † and left out of that column. Nothing is written or paid, nothing is on `/api/upload` or `/api/call`, no SQL. The helper's points card says it. `BUILD 2026-12-29-m`.
+
+**4. Checked.** `npm test`; the browser check `portal-points`.
