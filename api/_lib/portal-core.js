@@ -53,6 +53,7 @@ import { isAdvApprover } from './adv-approver.js';
    file since the shared dashboard reads it too -- see the header of adjustments.js. */
 import { adjReceived_, writeoffForWeek_, writeoffCellsFor_, withAdj_, withAdjDef_, adjCountableRefs_, noteAdjustmentsWritten, tAdjusted,
   ADJ_RECEIVED_TARGETS, ADJ_ARREARS_TARGETS, ADJ_ARREARS_REOPENED } from './adjustments.js';
+import { noteReadFailed, readMark, readFailedSince } from './read-failures.js';
 /* IMPREST -- request, GM decision (portal or one-tap email), accountant funding, retirement,
    report. Its own file for the same reason adjustments.js is: it is a whole feature with its
    own tables, not a helper this file's other logic reaches into. */
@@ -6774,7 +6775,7 @@ function accomRoleLabel_(col) { return ACCOM_ROLE_LABEL[col] || null; }
     "relation ... does not exist" -- the exact test writeoff.js's own tableMissing already uses for the same reason (a constraint
     failure can also name the table, so the NAME alone is not enough; these two phrases are not said for any other kind of failure
     this table could meet). */
-const accomPayoutsMissing_ = e => /does not exist|schema cache/i.test(String((e && e.message) || e || ''));
+const accomPayoutsMissing_ = e => /does not exist|in the schema cache/i.test(String((e && e.message) || e || ''));
 const ACCOM_PAYOUTS_FILE = 'db/RUN-ME-104-accommodation-payouts.sql';
 /* THE THREE NOTES BELOW ARE ALSO SAID BY THE PAGE, IN THE ONE LANGUAGE IT SHOWS (handbook Part 340: public/mod/bonus.js's table holds each sentence, half for half; test/one-language-screens.test.mjs
    holds the two equal). So each travels with the FACT it states: `payoutsFile` beside `note`, `weekState` ('saved' or 'late') beside `weekNote`. The sentences stay here for a page from
@@ -6823,11 +6824,21 @@ async function accommodationMine(db, user, args, nowMs) {
   if (kept.lock) {
     const rows = (kept.lock.data.rows || []).filter(r => r.role === label);
     const same = pointsSameAs_([user.name || '', ...rows.map(r => r.name)]);
-    const r = rows.find(x => same(x.name) === same(user.name || ''));
+    let r = rows.find(x => same(x.name) === same(user.name || ''));
+    // the sheet may spell the name longer than the access code: then the one locked row of the teams this person held that week
+    if (!r && user.teams && user.teams.length) {
+      const mine = new Set((await accomHeldThen_(db, user.teams, col, user.name || '', week)).map(K));
+      const hit = rows.filter(x => String(x.teams || '').split(', ').some(t => mine.has(K(t))));
+      if (hit.length === 1) r = hit[0];
+    }
+    const lockedBench = (kept.lock.data.bench || {})[col] || bench;
     if (r) {
-      return { enrolled: true, role: label, week, bench: (kept.lock.data.bench || {})[col] || bench, sales: r.sales, collection: r.collection, recovery: r.recovery,
+      return { enrolled: true, role: label, week, bench: lockedBench, sales: r.sales, collection: r.collection, recovery: r.recovery,
         met: r.met, per: r.per, teams: String(r.teams || '').split(', ').filter(Boolean), onboarding: r.onboarding, weekNote: null, weekState: null, locked: true };
     }
+    // nobody of this name or teams is in the locked week: never worked out live beside it
+    if (lockedBench) return { enrolled: true, role: label, week, bench: lockedBench, sales: null, collection: null, recovery: null, met: null, per: {}, teams: user.teams || null, weekNote: null, weekState: null, locked: true, lockedOut: true };
+    return { enrolled: false, role: label };
   }
   if (!bench) return { enrolled: false, role: label };
   const all = (user.teams && user.teams.length) ? user.teams : null;
@@ -6879,8 +6890,12 @@ async function accommodationRows_(db, benchByRole, w, nowMs, { afresh = false } 
   const kept = older ? await pointsRead_(() => weekTeamRows_(db, week)) : null;
   // the leadership paperwork is judged on the day that week was paid from (its Monday after), never on today's
   const judgedAt = older ? Date.parse(addDaysKey(week, 7) + 'T09:00:00Z') : nowMs;
-  // locked again: the week being paid is worked out from the book, once, for everybody (handbook Part 352)
-  const again = !older && afresh && week === w.lastFull ? await weekRowsAfresh_(db, week, nowMs) : null;
+  // a lock of last week: worked out from the book, once, for everybody (handbook Part 352); where the book holds nothing of the week, the saved record stands
+  let again = !older && afresh && week === w.lastFull ? await weekRowsAfresh_(db, week, nowMs) : null;
+  if (again && again.ok && weekBookEmpty_(again.rows)) {
+    const saved = await pointsRead_(() => weekTeamRows_(db, week));
+    if (saved.ok && saved.rows.length) again = saved;
+  }
   const [wholes, onboard] = await Promise.all([
     older ? entries.map(() => kept) : again ? entries.map(() => again) : Promise.all(entries.map(e => lastWeekTeamRows_(db, week, nowMs, e.teams))),
     onboardingStatuses_(db, entries.map(e => ({ col: e.col, name: e.name })), judgedAt),
@@ -7068,7 +7083,7 @@ const POINTS_FILE = 'db/RUN-ME-123-points.sql';
 // The page says this note in the language it shows, from `file` and `payoutsReady` (handbook Part 340; test/one-language-screens.test.mjs holds its sentence equal to this one).
 const POINTS_NOTE = 'Majedwali ya pointi bado hayapo (' + POINTS_FILE + '): pointi zinahesabiwa moja kwa moja lakini hakuna kinachohifadhiwa wala kuwekwa "imelipwa".'
   + ' / The points tables are not in the database yet (' + POINTS_FILE + '): the points are worked out live, but nothing is kept and nothing can be marked paid.';
-const pointsTableMissing_ = e => /does not exist|schema cache/i.test(String((e && e.message) || e || ''));
+const pointsTableMissing_ = e => /does not exist|in the schema cache/i.test(String((e && e.message) || e || ''));
 /** One read of a source: { ok, rows } or { ok: false, missing, why }. Never throws: a source that cannot be read is told, not guessed. */
 async function pointsRead_(make) {
   try { return { ok: true, rows: await fetchAll(make) }; }
@@ -7155,14 +7170,18 @@ function weekRowsStale_(rows, over) {
   for (const r of rows) { const at = Date.parse(r.recorded_at || ''); if (Number.isFinite(at) && !(newest.get(K(r.name)) >= at)) newest.set(K(r.name), at); }
   return !rows.length || [...newest.values()].some(at => at < Date.parse(over));
 }
+/** A week worked out from the book that holds nothing at all of it (no file, or cleared away): no sale, and nothing to measure collection or recovery against. */
+const weekBookEmpty_ = rows => !(rows || []).some(r => (String(r.metric) === 'sales' ? Number(r.value) > 0 : Number(r.basis) > 0));
 /** The week worked out again, company-wide, and kept a minute for everyone who asks (a write drops it, as it drops every kept answer). */
 async function weekRowsAfresh_(db, week, nowMs) {
   try {
-    const rows = await cachedAnswer(db, 'weekAfresh|' + week, null, nowMs, async () => {
+    const got = await cachedAnswer(db, 'weekAfresh|' + week, null, nowMs, async () => {
+      const mark = readMark(db);
       const w = await weeklyBook_(db, { teams: null }, { weekOf: week }, nowMs);
-      return recordsFor(w.teams || [], {}, week, w.perTarget).filter(r => r.period === 'week' && r.scope === 'team');
+      return { rows: recordsFor(w.teams || [], {}, week, w.perTarget).filter(r => r.period === 'week' && r.scope === 'team'), failed: readFailedSince(db, mark) };
     });
-    return { ok: true, rows };
+    if (got.failed) noteReadFailed(db, got.failed);       // the screen shows it as before; a lock sees it, also when it comes from the kept answer
+    return { ok: true, rows: got.rows };
   } catch (e) { return { ok: false, missing: pointsTableMissing_(e), why: errWords(e) }; }
 }
 /** LAST WEEK'S TEAM LINES, THE WHOLE WEEK'S: the record's, or the week worked out again when they are from before it ended. `teams` cuts the
@@ -7199,12 +7218,14 @@ export async function keepLastWeek(db, nowMs = Date.now()) {
     return { ok: false, week, saved: false };
   };
   try {
+    const mark = readMark(db);
     const held = await readHolders(db, weekEnd, weekEnd);
     let written = true;
     await weeklyBook_(db, { teams: null }, { weekOf: week }, nowMs, (teams, teamRows, mon, perTarget) => {
-      written = recordPerformance(db, teams, pointsTeamsThen_(teamRows, held, weekEnd), mon, nowMs, perTarget);
+      // a week worked out without something that failed is not kept as the week's record: the next ask tries again
+      written = readFailedSince(db, mark) ? false : recordPerformance(db, teams, pointsTeamsThen_(teamRows, held, weekEnd), mon, nowMs, perTarget);
     });
-    if ((await written) === false) throw new Error('performance_records');   // said in the log below, with the claim given back
+    if ((await written) === false) throw new Error(readFailedSince(db, mark) || 'performance_records');   // said in the log below, with the claim given back
     return { ok: true, week, saved: true };
   } catch (e) {
     console.error('keepLastWeek: ' + errWords(e));
@@ -7331,7 +7352,9 @@ async function pointsFactsCompute_(db, week, nowMs, only = null, history = null,
 
   // The week being paid, worked out again when its record is from before it ended (weekRowsStale_ above; never for the phone's card, which is this week).
   // (`afresh`: locked again, the week being paid is worked out from the book, record or not, so a file uploaded late is in it)
-  const perf = !only && week === accomWeekOf(nowMs) && (afresh || (perfKept.ok && weekRowsStale_(perfKept.rows, to))) ? await weekRowsAfresh_(db, week, nowMs) : perfKept;
+  let perf = !only && week === accomWeekOf(nowMs) && (afresh || (perfKept.ok && weekRowsStale_(perfKept.rows, to))) ? await weekRowsAfresh_(db, week, nowMs) : perfKept;
+  // a lock never puts nothing over a saved record: where the book holds nothing of the week, the record stands (handbook Part 352, addendum 2)
+  if (afresh && perf !== perfKept && perf.ok && weekBookEmpty_(perf.rows) && perfKept.ok && perfKept.rows.length) perf = perfKept;
   const perfRows = perf.ok ? perf.rows : null;
   const out = [];
   for (const p of people.values()) {
@@ -7505,16 +7528,19 @@ const pointsShort_ = (src, weights) => (src.calls && src.calls.state === 'late')
     { short: true } when something could not be read. `kept` lets the night's kept calls stand in when the log does not answer (only a change that must not wait takes them); `again` works the week out afresh from the book (Lock again). */
 async function bonusFigures_(db, week, kind, settings, nowMs, { kept = false, again = false } = {}) {
   const w = pointsWeek_({ weekOf: week }, nowMs);
+  // LAST WEEK IS WORKED OUT FROM THE BOOK, at its first lock as when locked again: a record saved before the week's last loans came in is not the week.
+  const book = again || week === accomWeekOf(nowMs);
+  const mark = readMark(db);                 // a read that fails from here on and is answered without: nothing is kept (read-failures.js)
   if (kind === 'points') {
     const cfg = pointsConfigOf_(settings);
     if (!Object.keys(cfg.ladders).length) return null;
-    const facts = await pointsFactsCompute_(db, week, nowMs, null, null, { liveCalls: true, afresh: again });
-    if (pointsShort_(facts.sources, cfg.weights) || (facts.sources.calls.stale && !kept)) return { short: true };
+    const facts = await pointsFactsCompute_(db, week, nowMs, null, null, { liveCalls: true, afresh: book });
+    if (pointsShort_(facts.sources, cfg.weights) || (facts.sources.calls.stale && !kept) || readFailedSince(db, mark)) return { short: true };
     return { data: { rows: facts.people.map(p => pointsEarnedRow_(p, cfg)), sources: facts.sources, ladders: cfg.ladders, weights: cfg.weights } };
   }
   if (!Object.keys(accomBenchCols_(settings)).length) return null;
-  const f = await accommodationFigures_(db, w, nowMs, { afresh: again });
-  if (f.weekState === 'late') return { short: true };
+  const f = await accommodationFigures_(db, w, nowMs, { afresh: book });
+  if (f.weekState === 'late' || readFailedSince(db, mark)) return { short: true };
   return { data: f };
 }
 
@@ -7568,6 +7594,8 @@ async function bonusLockAgain(db, user, p, nowMs = Date.now()) {
   requireAdmin(user);
   const week = String((p && p.weekOf) || '').trim();
   if (week !== accomWeekOf(nowMs)) throw badRequest('Ni wiki iliyopita tu inayoweza kufungwa upya. / Only last week can be locked again.');
+  // what another server saved a moment ago is read, not what this one kept: the levels, the register, the codes and teams
+  noteSettingsWritten(db); noteAdjustmentsWritten(db); noteCodesWritten(db);
   const settings = await readSettings(db);
   const rows = [];
   for (const kind of BONUS_KINDS) {
@@ -8027,7 +8055,7 @@ async function foFeedbackSend(db, user, p, nowMs) {
    the same tab, added when their own turn comes, the way accommodationBenchGet/Save/Clear
    already sit as cards under Finance's report rather than a tab of their own. */
 
-const hopeAdminTableMissing_ = e => /does not exist|schema cache/i.test(String((e && e.message) || e || ''));
+const hopeAdminTableMissing_ = e => /does not exist|in the schema cache/i.test(String((e && e.message) || e || ''));
 const HOPE_ADMIN_FILE = 'db/RUN-ME-105-leader-onboarding.sql';
 const HOPE_ADMIN_NOTE = 'Jedwali la "leader_onboarding" bado halipo (' + HOPE_ADMIN_FILE + '): hakuna anayezuiwa na uandikishaji bado, na Hope Admin haina cha kuonyesha kwa sasa.'
   + ' / The "leader_onboarding" table is not there yet (' + HOPE_ADMIN_FILE + '): nobody is blocked by onboarding yet, and Hope Admin has nothing to show for now.';
@@ -8292,9 +8320,20 @@ async function hopeAdminWatch(db, user, args, nowMs = Date.now()) {
   // The record of who held what, once: it says who led each finished week (pointsTeamsThen_) and when each leader took up their role.
   const history = await fetchAll(() => db.from('team_holders').select('team, role, name, from_date, to_date'))
     .then(rows => ({ ok: true, rows }), e => ({ ok: false, rows: [], failed: !holdersTableMissing(e) }));
+  // A LOCKED WEEK IS SCORED AS IT WAS LOCKED, never again by today's weights: one read for the weeks shown, kept the minute (a lock drops the kept answers).
+  const locks = await cachedAnswer(db, 'watchLocks|' + weeks.join(), null, nowMs, async () => {
+    const { data, error } = await db.from('bonus_weeks').select('week_start, data').eq('kind', 'points').in('week_start', weeks);
+    if (error && !pointsTableMissing_(error)) throw new Error(error.message);
+    return new Map((data || []).filter(r => r.data && r.data.rows).map(r => [String(r.week_start).slice(0, 10), r.data]));
+  });
   // One week after another: the Points report's own reads, through its own cache name, never several weeks of them at once.
   const facts = [];
   for (const w of weeks) {
+    const held = locks.get(w);
+    if (held) {
+      facts.push({ sources: held.sources, people: held.rows.map(r => ({ key: r.key, name: r.name, role: r.role, teams: String(r.teams || '').split(', ').filter(Boolean), facts: r.facts, earned: r })) });
+      continue;
+    }
     const compute = () => pointsFactsCompute_(db, w, nowMs, null, history);
     // A week worked out while the record could not be read is not kept: the report must never meet a week credited without it.
     facts.push(history.failed ? await compute() : await cachedAnswer(db, 'pointsFacts|' + w, user, nowMs, compute));
@@ -8327,7 +8366,7 @@ async function hopeAdminWatch(db, user, args, nowMs = Date.now()) {
     week: weeks[i],
     callsState: f.sources && f.sources.calls ? f.sources.calls.state : 'gone',
     people: f.people.map(p => {
-      const e = pointsEarn(p.facts, weights);
+      const e = p.earned ? { ...p.earned.parts, total: p.earned.total } : pointsEarn(p.facts, weights);
       return { key: p.key, name: p.name, role: p.role, teams: p.teams, parts: { calls: e.calls, performance: e.performance, checklist: e.checklist, followup: e.followup },
         total: e.total, facts: { calls: p.facts.calls, perf: p.facts.perf } };
     }),
@@ -12140,7 +12179,8 @@ async function settingsList(db, user) {
 async function settingSet(db, user, p, nowMs = Date.now()) {
   requireAdmin(user);
   if (!p || !p.key) throw badRequest('key is required');
-  if (BONUS_MOVING_KEYS.includes(p.key)) await lockBeforeChange_(db, nowMs);     // a finished week is locked before a row that would move it changes (handbook Part 352)
+  // a finished week is locked before a row that would move it changes (handbook Part 352); the Sales targets card saves every box, so an unchanged one locks nothing
+  if (BONUS_MOVING_KEYS.includes(p.key) && await settingFresh_(db, p.key, { strict: true }) !== String(p.value == null ? '' : p.value).trim()) await lockBeforeChange_(db, nowMs);
   /* WHO SEES WHOSE LINE ON THE PHONE'S RIPOTI (the owner, 12 Dec 2026; api/_lib/ripoti-view.js) is typed here as text, and the screen that obeys it is a leader's, not the
      administrator's (who is never limited by it). So a part that cannot be read is REFUSED, by name, with nothing saved, instead of being dropped where only the people it
      was meant for would feel it (the first the owner would hear of a typing mistake would be a manager with an empty report). */
@@ -12189,7 +12229,7 @@ async function settingDelete(db, user, p, nowMs = Date.now()) {
   requireAdmin(user);
   const key = String((p && p.key) || '').trim();
   if (!key) throw badRequest('Which setting? A key is required.');
-  if (BONUS_MOVING_KEYS.includes(key)) await lockBeforeChange_(db, nowMs);
+  if (BONUS_MOVING_KEYS.includes(key) && await settingFresh_(db, key, { strict: true }) !== '') await lockBeforeChange_(db, nowMs);
   const { error } = await db.from('settings').delete().eq('key', key);
   if (error) throw new Error(error.message);
   clearSystemOpenCache(db);
@@ -17228,6 +17268,7 @@ async function monthReportCompute_(db, user, asOf, realNowMs) {
    register is laid over it here, once, so every reader gets the same corrected figure. null
    means RUN-ME-032 has not been run: the screen keeps its day pairing and says so. `days` is
    day strings for single-day periods; `ranges` is [from, to] pairs for wider ones. */
+const STANDING_FAILED = Object.freeze({ failed: true });
 async function recoveryStandingFor_(db, user, days, nowMs, adj = null, ranges = null) {
   const periods = [...new Set((days || []).filter(Boolean))].map(d => ({ from: d, to: d }))
     .concat((ranges || []).filter(r => r && r[0] && r[1]).map(([from, to]) => ({ from, to })));
@@ -17236,8 +17277,12 @@ async function recoveryStandingFor_(db, user, days, nowMs, adj = null, ranges = 
   const want = [...seen.values()].sort((a, b) => (a.from + a.to).localeCompare(b.from + b.to));
   if (!want.length) return new Map();
   const key = 'recStanding|' + want.map(p => p.from + '~' + p.to).join(',');
-  const st = await cachedAnswer(db, key, user, nowMs,
-    () => recoveryStanding(db, { periods: want, teams: user.teams }));
+  const st = await cachedAnswer(db, key, user, nowMs, async () => {
+    const status = {};
+    const r = await recoveryStanding(db, { periods: want, teams: user.teams, status });
+    return status.failed ? STANDING_FAILED : r;
+  });
+  if (st === STANDING_FAILED) { noteReadFailed(db, 'recovery_standing'); return null; }     // noted again: nothing is locked from a kept failure either
   if (!st) return null;
   if (!adj) return st;
   const out = new Map();

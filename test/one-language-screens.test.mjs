@@ -30,7 +30,7 @@ import { htmlWords, textWords, listWords, oneLanguage, phrasesIn } from './one-l
 
 process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
 process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
-const { portalApi } = await import('../api/_lib/portal-core.js');
+const { portalApi, lockDueWeeks } = await import('../api/_lib/portal-core.js');
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FILES = ['public/mod/bonus.js', 'public/mod/points.js', 'public/mod/accom.js'];
@@ -514,6 +514,12 @@ test('A LEADER\'S OWN ACCOMMODATION TAB IN EVERY STATE: met, not met, not measur
   };
   const held = await both('a leader\'s own Accommodation tab, withheld', GMO, async h => { await h.win.VIEWS.accom(); h.take('withheld'); }, { holds: ['accom'], now: LATER, db: () => mkdb(seed) });
   assert.ok(held.en.win.HEAD.includes('Accommodation is withheld: the appointment letter and the training confirmation are not both in on Hope Admin (the grace ended 2026-12-28).'), 'the withheld week is really the one drawn');
+  // the same week LOCKED: withheld says it was so when it was locked, and a leader who is not in the locked week is told so (handbook Part 352, addendum 2)
+  const lockedHeld = await both('a leader\'s own Accommodation tab, a locked week withheld', GMO, async (h, db) => { await lockDueWeeks(db, LATER); await h.win.VIEWS.accom(); h.take('locked and withheld'); }, { holds: ['accom'], now: LATER, db: () => mkdb(seed) });
+  assert.ok(lockedHeld.en.win.HEAD.includes('were not both in when this week was locked.'), 'the locked week is really the one drawn');
+  const STRANGER = { code: 'ST', name: 'SOMEBODY NEW', role: 'MANAGER', teams: null, tabs: ['accom'] };
+  const outside = await both('a leader\'s own Accommodation tab, not in the locked week', STRANGER, async (h, db) => { await lockDueWeeks(db, NOW); await h.win.VIEWS.accom(); h.take('not in the locked week'); }, { holds: ['accom'] });
+  assert.ok(outside.en.win.HEAD.includes('This week is locked and you are not on its list.'), 'a person outside the locked week is told so, never worked out live');
   // what no book of this file reaches: a withheld week with no day known, and each thing the server may say of the week
   const rest = await both('a leader\'s card, the remaining states', GMO, async h => {
     const { win } = h;

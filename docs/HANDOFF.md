@@ -21270,6 +21270,34 @@ Only a column's place changed: no cell, no figure and no read. Where one column 
 
 **Said to the owner:** a phone that has not sent the weekend's calls by 4:00 is not counted until the admin locks the week again. **Not tried:** whether the host's timer fires on the live site is seen only on the first Monday (4 January); if it does not, the first screen opened after 4:00 locks the week.
 
+## Part 352, addendum 2 -- a lock never keeps a figure from a read that failed (29 Dec 2026)
+
+**Why.** A second reader of the lock ran made-up books through the real code and found figures it could freeze wrongly. Each was reproduced on the current code before being changed. Whether any of them happened on the live book cannot be seen from here.
+
+**What was wrong.**
+1. A busy database ("Could not query the database for the schema cache") was read as a table that is not there: a week could be locked without its performance or checklist, or with Accommodation wrongly withheld.
+2. A read that failed was answered with a stand-in and locked: the Iliyonasia register, the uploaded summaries or the recovery rule not answering (made-up book: Collection 80 and Recovery 25 locked where the files read 95 and 100).
+3. The first lock of last week judged the saved record, not the files (a record saved before the week's last loans: Sales 50 where the files say 100).
+4. "Lock again" used what the server still remembered (levels saved on another server).
+5. Saving the Sales targets card, which saves every box, locked the week early though nothing had changed.
+6. A locked week was still worked out live in two places: a leader's own card when the sheet spells the name differently, and Hope Admin's performance watch (new weights re-scored old weeks).
+7. A locked card still said the week is judged once the two papers are in.
+
+**What is built.**
+- `api/_lib/read-failures.js`: every place that swallows a failed read notes it (the register, the summaries, the recovery rule, a week worked out again, also when served from the kept answer). The lock and the Monday record take a mark before they work and keep nothing if it moved; the next ask tries again.
+- A table is "not there" only when the database says it does not exist or is not in the schema cache.
+- The first lock of last week works it out from the files and the call log, as "Lock again" does. Where the files hold nothing at all of that week, the saved record is locked: a lock never puts blanks over real figures.
+- "Lock again" drops the server's memory of settings, register and codes before reading.
+- A settings save or delete locks only when it would change the value.
+- A leader's card on a locked week reads the locked rows (by name, else the one row of the teams held that week), else says they are not on its list. Hope Admin's watch scores a locked week from the lock.
+- The locked card says the week was withheld when it was locked; the helper's card and ready answer say a locked week needs "Lock again".
+
+**Not changed, the owner's to say.** A payment that comes in after Monday 4 am from a follow-up made that week earns no points (it matters only where the follow-up-paid weight is above nought).
+
+**Cost.** Nothing on `/api/upload` or `/api/call`, no SQL. One read for Hope Admin's watch (the locked weeks shown, kept a minute: a locked week then costs less than it did; its cold-press budget is 31 trips, was 30); saving a setting that moves bonuses reads that row once; a register read that failed is asked again after a minute (it was five), no sooner than one that answered.
+
+**Checked.** `npm test` (seven new tests in `test/bonus-lock.test.mjs`; two older ones now carry the week's files, since last week is worked out from them; the screen suite draws the two new sentences of the card); `tools/browser-checks/portal-bonus-lock.mjs`.
+
 ## Part 353 -- "The language button should be vice versa": it names the language a press gives (29 Dec 2026)
 
 **The order (29 Dec):** "The language button should be vice versa - when system is in swahili then user should see EN and vice versa".

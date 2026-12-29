@@ -998,7 +998,7 @@ test('speed: the Performance watch costs the Points report\'s reads for each of 
   assert.equal(r.counts.byRole['FIELD OFFICER'].people, 300, 'every officer is counted'); assert.equal(r.counts.byRole.MANAGER.people, 40);
   assert.equal(r.rows.filter(x => x.role === 'FIELD OFFICER').length, 80, 'the lowest eighty officers are sent'); assert.deepEqual(r.cut, { 'FIELD OFFICER': 220 }, 'and the rest are counted and said');
   assert.equal(r.rows.filter(x => x.role === 'MANAGER').length, 40, 'every manager is sent');
-  assert.ok(a.trips <= 30, `the cold press took ${a.trips} round trips (budget 30).`);          // measured 26: the Points report's own reads for each of the four weeks, the register of officers and the holders
+  assert.ok(a.trips <= 31, `the cold press took ${a.trips} round trips (budget 31).`);          // the Points report's own reads for each of the four weeks, the register of officers and the holders, and one read of the locked weeks (handbook Part 352, addendum 2: a locked week is scored as it was locked, and then costs less)
   assert.ok(a.rows <= 9500, `the cold press read ${a.rows.toLocaleString()} rows (budget 9,500) in ${a.trips} trips.`);   // measured 8,961: 6,000 daily ticks (300 officers, five days, four weeks), the weeks' calls and the small tables
   // the same press again inside the minute: the register of officers and the holders, nothing else; the four weeks come from memory
   await portalApi(c.db, ADMIN, 'hopeAdminWatch', {}, NOW + 5000);
