@@ -66,6 +66,7 @@ function load(db, opts) {
     S: { args: {}, filters: {}, view: 'pointsrep' }, VIEWS: {}, HEAD: '', ONROW: 'unset',
     esc: s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
     money: n => (n == null || n === '' ? '' : String(Math.round(Number(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ',')),
+    eatDt_: v => new Date(Date.parse(v) + 3 * 3600 * 1000).toISOString().replace('T', ' ').slice(0, 16),   // the core's own: stored UTC, shown East Africa time
     col: (key, label, kind) => ({ key, label, kind }),
     // the core's language helper (handbook Part 338): the English a screen writes, or its Swahili from the table the screen's file adds when S.lang is 'sw'
     STR: { sw: {}, en: {} }, t: k => (win.S.lang === 'sw' && Object.prototype.hasOwnProperty.call(win.STR.sw, k) ? win.STR.sw[k] : k), words_: o => { for (const k of Object.keys(o)) win.STR.sw[k] = o[k]; },

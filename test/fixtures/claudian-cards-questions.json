@@ -3838,6 +3838,20 @@
    "How much would the ladder cost the company for a week and where do I see it?",
    "Uzito wa pointi unaanza na thamani gani na naweza kuurudisha?"
   ],
+  "hr-bonus-week-lock": [
+    "When does the weekly bonus lock?",
+    "Is last week locked on Monday?",
+    "What does Locked mean on the Points report?",
+    "How do I lock again last week?",
+    "Why is the week locked?",
+    "Bonasi za wiki iliyopita zinafungwa lini?",
+    "Kwa nini wiki imefungwa kwenye ripoti ya pointi?",
+    "Funga upya inafanya nini?",
+    "Do calls synced after the Monday lock still count?",
+    "After the Monday lock, why do the amounts stay when I change the ladder?",
+    "Je, bonasi imefungwa tayari?",
+    "Amounts locked: can a new sales target move them?"
+  ],
   "hr-points-calls-kept": [
    "Why are the call points missing for a week from last month?",
    "Kitufe cha kuhifadhi simu za wiki kwenye ripoti ya pointi kinafanya nini?",

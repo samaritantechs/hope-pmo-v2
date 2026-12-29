@@ -282,10 +282,11 @@ VIEWS.accomrep = function(){
       + kpi(t('Marked paid'), money(rows.filter(function(r){ return r.paid; }).length), null)
       + '</div>'
       + (d.current ? '<div class="note bad">' + esc(t('The week is not over: this is so far, nothing is paid yet.')) + '</div>' : '')
-      + (d.weekOf < d.lastFull ? '<div class="note">' + esc(t('An earlier week: judged by the benchmarks set today.')) + '</div>' : '')
+      + (d.weekOf < d.lastFull && !bonusHeld_(d) ? '<div class="note">' + esc(t('An earlier week: judged by the benchmarks set today.')) + '</div>' : '')
       + (d.payoutsReady === false ? '<div class="note bad">\u26a0 ' + esc(bonusAccomTableNote_(d.payoutsFile, d.note)) + '</div>' : '')
       + (weekNote ? '<div class="note bad">\u26a0 ' + esc(weekNote) + '</div>' : '')
       + bonusTable_(d.amounts);
+    bonusAskLock_(d, 'accomrep');
     S.rows = rows;
     S.cols = accomCols_();
     ONROW = accomRepRow_;

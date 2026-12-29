@@ -114,6 +114,8 @@ export const AUDITED = new Set([
      decides who is enrolled at all (and the weekly amount) is a setting exactly like the advance amounts above -- both audited the same way. */
   'accommodationMarkPaid', 'accommodationBenchSave', 'accommodationBenchClear',
   'pointsMarkPaid', 'pointsKeepCalls', 'pointsConfigSave', 'pointsConfigClear',
+  /* The Monday lock done again by the admin (handbook Part 352): it replaces the figures Finance pays last week from. */
+  'bonusLockAgain',
   /* Leadership onboarding / Hope Admin (handbook Part 219): the appointment letter and the training confirmation are the two facts that decide whether
      Accommodation blocks a leader -- both are writes against a named person and both are audited. */
   'hopeAdminUploadLetter', 'hopeAdminConfirmTraining',

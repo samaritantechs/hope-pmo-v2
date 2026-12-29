@@ -343,6 +343,7 @@ export const PAGE_KEY = {
   settings: 'key',
   followup_status: 'ref',
   writeoff_cases: 'ref',                 // the Write-off tab (db/RUN-ME-094): one row for each customer, keyed by the REF: a paged read orders by it, not by an `id` the table has not got
+  bonus_weeks: ['week_start', 'kind'],   // the Monday lock (db/RUN-ME-138): one row for a week and a report, and no `id`
   call_users: 'user_id',
   call_agents: 'user_id',
   deck_totals_days: ['kind', 'snapshot_date'],

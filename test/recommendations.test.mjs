@@ -694,7 +694,7 @@ test('THE POINTS PAGE shows the weaknesses column only when somebody has one, an
   assert.match(pts, /haubadilishi pointi.*it changes no points/s);
   const server = read('api/_lib/portal-core.js');
   const pw = server.slice(server.indexOf('async function pointsReport('), server.indexOf('/** MARK (OR UNMARK) ONE PERSON'));
-  assert.ok(!/weak/.test(server.slice(server.indexOf('function pointsAssemble_('), server.indexOf('/** THE POINTS REPORT, gated'))), 'the assembly of points, levels and bonus does not know of weaknesses');
+  assert.ok(!/weak/.test(server.slice(server.indexOf('function pointsEarnedRow_('), server.indexOf('THE MONDAY LOCK'))), 'the assembly of points, levels and bonus does not know of weaknesses');
   assert.match(pw, /for \(const r of a\.rows\) r\.weak =/, 'the figure is put on the rows after they are assembled');
 });
 

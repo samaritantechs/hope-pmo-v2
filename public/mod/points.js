@@ -114,7 +114,7 @@ function ptField_(label, inner){ return '<div class="fld"><label>' + label + '</
 
 /* ---- the week bar is the weekly bonus's (bonus.js), with this screen's own button: keep a finished week's calls ---- */
 function ptBar_(d){
-  return bonusWeekBar_(d, d.sources && d.sources.calls && d.sources.calls.state === 'live' && !d.current && !d.future && d.sources.calls.tableReady !== false
+  return bonusWeekBar_(d, d.sources && d.sources.calls && d.sources.calls.state === 'live' && !d.current && !d.future && d.sources.calls.tableReady !== false && !bonusHeld_(d)
     ? ' <button class="btn sm" type="button" onclick="ptKeep_()" title="' + esc(t('The call log is deleted after about two weeks')) + '">' + esc(t('Keep this week\'s calls')) + '</button>' : '');
 }
 
@@ -224,7 +224,7 @@ VIEWS.pointsrep = function(){
       S.rows = []; S.cols = []; ONROW = null; S.foot = ''; S.tail = '';
       return;
     }
-    var hasLadder = d.config && Object.keys(d.config.ladders || {}).length > 0;
+    var hasLadder = bonusHeld_(d) || (d.config && Object.keys(d.config.ladders || {}).length > 0);      // a locked week keeps its levels even if today's ladder is taken off
     notes += ptSources_(d).map(function(x){ return '<div class="sub" style="margin-top:2px">' + esc(x) + '</div>'; }).join('');
     if (d.payoutsReady === false) notes = '<div class="note bad">⚠ ' + esc(bonusPointsTableNote_(d.file, d.note)) + '</div>' + notes;
     if (!hasLadder) notes = '<div class="note">' + esc(t('No ladder has been set: the points are shown, but nobody is given a level or a bonus. The admin sets one at the foot of this page.')) + '</div>' + notes;
@@ -237,6 +237,7 @@ VIEWS.pointsrep = function(){
         + kpi(t('Marked paid'), money(k.paid), null, k.paid ? 'good' : '')
         + kpi(t('People blacklisted'), money(k.blacklisted))
       + '</div>' + notes + bonusTable_(d.amounts) + ptPilot_(d);
+    bonusAskLock_(d, 'pointsrep');
     /* Each figure is read by its own key: the core draws the total row from the same columns with an object of its own that has no `parts`, and a getter
        that reached into `r.parts` threw there (found in the first real-browser run). A part that was not measured is null, so a column nobody was measured in
        has a blank total and not a nought. The copy keeps every field of the row: the card and the payment read the row they are handed. */
