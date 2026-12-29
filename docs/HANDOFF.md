@@ -21104,3 +21104,39 @@ Only a column's place changed: no cell, no figure and no read. Where one column 
 **8. Not done, and said.**
 - **The front page, the HOPE Loan pages, printed letters and PDFs, messages that are sent, text copied out for WhatsApp and the Android app's own screens and notification line have no switch.**
 - No second reader looked at this change (the project's rule while the owner waits). The walk over the page stood in for one.
+
+## Part 347 -- "THE whole system": the front page's menu and the customer's HOPE Loan page speak one language too, English first, with EN / SW at their top (29 Dec 2026)
+
+**1. What came.** The owner's orders of 28 Dec 2026 (Parts 338, 344 to 346): "i think as per agreement i shouldnt see mixed language nomore", "THE whole system : and multi language switch on top is one that works". Parts 345 and 346 named the front page and the HOPE Loan page as left.
+
+**2. What there was.** The front page's menu (`/?menu=1`) said both languages side by side, a few words in one only (the code box's hint, *Inaingia…*); the line of an ordinary visit on its way to HOPE Calls was Swahili only. The customer's page (`/mkopo`): both languages on nearly every line (the tab's title, *Inatafuta…*, the reference box's hint and *Malipo ya mwisho* were Swahili only).
+
+**3. Built.**
+- **The front page:** EN / SW at the top right of the menu. English opens first; the choice is the one the other pages keep (`hopeLang2`). Only the menu fetches the portal's cutter (`/mod/lang.js`) and it is drawn when the file has come, or after four seconds without it (then in both languages; if the file comes later it cuts what is on the screen and the button appears). **The ordinary visit fetches nothing more**: it goes on to HOPE Calls as before and says so in the remembered language. The page is one of the cutter's sources.
+- **Found by the new check, and put right:** a line break ends what the cutter reads as one text, so three hints written as a Swahili line, a break and an English line stayed in Swahili in English. They are one text now.
+- **The customer's page** stays one small file for a slow line: it does not load the table. Its words are written as they were, "Swahili / English", and one side is shown (`L_` in the page), so the Swahili stays beside its English for the owner to correct. EN / SW in its header; what was typed stays typed; a loan on screen is drawn again in the other language; the page's title follows.
+- New words, written where one side was missing and nowhere else (no Swahili sentence was changed): in the menu *Enter code*, *Signing in…*, *Opening HOPE Calls…*, "Timu N" beside the team count, and the English side of three tiles' small lines; on the customer's page the English title, *e.g.*, *Searching…*, *Last payment*, and the date line now names the date in English too.
+- The helper's card and ready answer say where the two new switches are.
+- `BUILD 2026-12-29-a` (the table changed).
+
+**4. The rules a chat keeps.**
+- After changing text of `home.html`, run `node tools/language-cut/build.mjs` and commit the table. Never add a `<br>` between the two languages of one message.
+- A new line of `mkopo.html` is written "Swahili / English" and passed through `L_`.
+- **Neither the ordinary visit of the front page (every officer's way in) nor the customer's page may fetch the language file** (a test holds both).
+
+**5. Readings that are mine, the owner's to change.**
+- The customer's page opens in English like everything else ("Have the headers in English only"). Opening it in Swahili for customers is one line.
+- The slogan "MKOPO CHAP CHAP" is the company's and reads the same in both.
+- `dashboard.html` is English only already and has no switch.
+
+**6. Cost.** Nothing on `/api/upload` or `/api/call`. The ordinary visit: the page is 0.6 KB bigger as it travels and asks for nothing new. The menu: one more file (the portal's, 82 KB as it travels, fetched once per version and afterwards only checked), and the menu waits for it (four seconds at most). The customer's page: 0.7 KB bigger, nothing new asked for. The portal's table grew by 0.2 KB.
+
+**7. Checked.**
+- **`tools/browser-checks/front-one-language.mjs`** (new): the two real pages against the real server: the way to HOPE Calls, the menu signed out, refused and signed in (an admin, and a manager with the system closed), the file refused and never answering, the customer's form, errors and loan, in both languages. No line joins two languages and no Swahili word is left in English.
+- `link-gate.mjs` and `shared-code-staff-id.mjs` now read the menu in one language; `customer-login.mjs` passes as it was.
+- `npm test` and `node tools/language-cut/build.mjs --check`.
+
+**8. Not done, and said.**
+- **The Android app's own screens and its line in the notification bar** still read as they did: they change only with a new app. Printed letters and PDFs, messages that are sent and text copied out for WhatsApp are not switched.
+- Some of the helper's answers still name a button by its Swahili name to a person reading English: that is the next change.
+- No second reader looked at this change (the project's rule while the owner waits). The walk over the pages stood in for one.

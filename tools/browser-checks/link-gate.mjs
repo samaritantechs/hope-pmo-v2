@@ -174,7 +174,6 @@ async function callRegister(page, { phone, staffId, pass, code }) {
 const usersNow = () => db._dump('call_users').length;
 const pickedRow = () => (db._dump('settings').find(r => r.key === G.LINK_KEY) || {}).value;
 const SW = /Cheo chako kinaingia kwa app ya HOPE Calls tu, si kwa kiungo cha wavuti/, EN = /Your role signs in through the installed HOPE Calls app only, not through the web link/;
-const saidBoth = (t, what) => check(what + ': the words, in both languages, and nothing else in front of them', SW.test(t) && EN.test(t) && !/^\s*Error:/.test(t), t);
 const saidInEnglish = (t, what) => check(what + ': the words, in the page\'s language alone, and nothing else in front of them', EN.test(t) && !SW.test(t) && !/^\s*Error:/.test(t), t);
 
 /* ------------------------------------------------------------------------------------------------ 1. nothing picked */
@@ -271,7 +270,7 @@ await p3f.waitForSelector('#code', { timeout: 12000 }).catch(() => {});
 await p3f.fill('#code', 'KON123'); await p3f.click('#go');
 await p3f.waitForFunction(() => /HOPE Calls app only/.test(document.body.innerText), null, { timeout: 12000 }).catch(() => {});
 let txt = await p3f.evaluate(() => document.body.innerText.replace(/\s+/g, ' '));
-saidBoth((txt.match(/Cheo chako.*inside it\./) || [''])[0], '3f the launcher');
+saidInEnglish((txt.match(/Your role .*inside it\./) || [txt])[0], '3f the launcher');   // one language since handbook Part 347, English first
 check('3f the launcher does not send the officer on to HOPE Calls\' sign-in (which would only turn the browser away again)', /\/(\?menu=1)?$/.test(new URL(p3f.url()).pathname + new URL(p3f.url()).search), p3f.url());
 // 3g HOPE Live is gone (handbook Part 185): its address is the front door now, and the front door turns the picked role's browser away as HOPE Calls' sign-in does
 const c3g = await ctxOf('browser officer (the old /live)'), p3g = await pageOf(c3g);

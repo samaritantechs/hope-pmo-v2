@@ -10,7 +10,9 @@
   *{box-sizing:border-box}
   html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);min-height:100%;
     font-family:'Inter',-apple-system,Segoe UI,Roboto,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
-  .top{background:var(--b900);color:#fff;padding:26px 20px 46px}
+  .top{background:var(--b900);color:#fff;padding:26px 20px 46px;position:relative}
+  .langBtn{position:absolute;top:18px;right:16px;min-width:52px;padding:8px 12px;border-radius:10px;border:1.5px solid rgba(255,255,255,.35);background:transparent;color:#fff;font-family:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
+  .hide{display:none !important}
   .top h1{margin:0;font-size:19px;font-weight:800;letter-spacing:.01em}
   .top p{margin:4px 0 0;font-size:12.5px;color:var(--b300)}
   .wrap{max-width:520px;margin:-32px auto 0;padding:0 16px 40px}
@@ -45,6 +47,7 @@
 <body>
 
 <div class="top">
+  <button type="button" id="langBtn" class="langBtn hide" title="Lugha / Language">EN</button>
   <div data-brandmark></div>
   <h1 data-brandname>HOPE MICROCREDIT CO. LTD</h1>
   <p>MKOPO CHAP CHAP &middot; PMO</p>
@@ -63,6 +66,25 @@ function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g, function(c){
 function store(k, v){ try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch(e){} }
 function load(k){ try { return localStorage.getItem(k) || ''; } catch(e){ return ''; } }
 
+/* ONE LANGUAGE AT A TIME (handbook Part 347). English first; EN / SW at the top gives Swahili and the device remembers, under the name the rest of the system uses.
+   Only this menu loads the system's cutter (/mod/lang.js): the ordinary visit goes straight on to HOPE Calls and fetches nothing more for it. */
+window.S = { lang: load('hopeLang2') === 'sw' ? 'sw' : 'en' };       // the cutter reads it
+function langShow_(){ $('langBtn').textContent = S.lang === 'sw' ? 'SW' : 'EN'; }
+$('langBtn').onclick = function(){
+  S.lang = S.lang === 'sw' ? 'en' : 'sw'; store('hopeLang2', S.lang); langShow_();
+  if (window.LX && LX.flip) LX.flip();
+};
+function withLang_(then){
+  var done = false;
+  function go(){ if (done) return; done = true; then(); }
+  var s = document.createElement('script');
+  s.src = '/mod/lang.js';
+  s.onload = function(){ langShow_(); $('langBtn').classList.remove('hide'); go(); };
+  s.onerror = go;
+  document.head.appendChild(s);
+  setTimeout(go, 4000);                                   // a file that never arrives does not hold the menu
+}
+
 /* The calls app keeps its OWN identity (a registered device, name + team, no access code),
    so Calls is always reachable -- a field officer never has a portal code at all. The
    system side is what an access code unlocks. */
@@ -76,7 +98,7 @@ function renderSignIn(err){
   $('view').innerHTML =
     '<div class="card">'
     + '<label>Msimbo wako / Your access code</label>'
-    + '<input id="code" placeholder="Weka msimbo" autocomplete="off" data-secret data-upper data-own-id>'
+    + '<input id="code" placeholder="Weka msimbo / Enter code" autocomplete="off" data-secret data-upper data-own-id>'
     + '<button class="btn" id="go">Ingia / Sign in</button>'
     + (err ? '<div class="err">' + esc(err) + '</div>' : '')
     + '</div>'
@@ -103,8 +125,8 @@ function renderSignIn(err){
        sign-in invited exactly the confusion it was meant to prevent. /mkopo still answers for
        anyone holding its address. */
     + '<div class="hint">Msimbo wowote &mdash; wa timu au wa kiongozi &mdash; unafungua HOPE Calls'
-    + ' moja kwa moja. Mfumo unapatikana kwa kitufe cha kubadilisha (&#128260;) ndani ya HOPE Calls.'
-    + '<br>Any code &mdash; team or leader &mdash; opens HOPE Calls. The rest of the system is one'
+    + ' moja kwa moja. Mfumo unapatikana kwa kitufe cha kubadilisha (&#128260;) ndani ya HOPE Calls. / '
+    + 'Any code &mdash; team or leader &mdash; opens HOPE Calls. The rest of the system is one'
     + ' press away, on the switch inside Calls.'
     + '<br><br>Huna msimbo? / No code? <a href="/call">Fungua HOPE Calls / Open HOPE Calls</a></div>';
   // The form is rebuilt on every error, so the masking is re-applied with it.
@@ -143,7 +165,7 @@ function signIn(){
   // The code; and the Staff ID after it when its box is on screen and filled, for a code that several people share (brand.js HOPEId).
   var code = window.HOPEId ? HOPEId.read() : $('code').value.trim();
   if (!code){ renderSignIn('Weka msimbo wako. / Enter your code.'); return; }
-  $('go').disabled = true; $('go').textContent = 'Inaingia…';
+  $('go').disabled = true; $('go').textContent = 'Inaingia… / Signing in…';
   /* A DEADLINE, BECAUSE "Inaingia…" WITH NO END IS THE WORST SCREEN IN THE SYSTEM.
      Signing in is one tiny read of one row. If it has not answered in twenty seconds the
      database is not going to answer at all -- and without a deadline the button simply says
@@ -185,7 +207,7 @@ function signIn(){
       // An aborted request is OUR deadline, not the network. Saying "no connection" there
       // sends somebody to restart a router when the server is the one not answering.
       if (/abort/i.test(m) || (e && e.name === 'AbortError')) {
-        m = 'Seva haijibu / the server is not answering. Jaribu tena / try again.';
+        m = 'Seva haijibu. Jaribu tena. / The server is not answering. Try again.';
       }
       renderSignIn(/Seva|HTTP/.test(m) ? m : ('Hakuna mtandao / No connection. (' + m + ')'));
     });
@@ -200,7 +222,7 @@ function tryTeamCode(code, no){
     .then(function(d){
       if (!d || !d.ok) { no(); return; }
       store('hcTeamCode', code);          // call.html prefills its team-code box from this
-      $('go').textContent = 'Inafungua HOPE Calls…';
+      $('go').textContent = 'Inafungua HOPE Calls… / Opening HOPE Calls…';
       window.location.href = '/call';
     })
     .catch(no);
@@ -209,7 +231,7 @@ function tryTeamCode(code, no){
 /* Only ever reached through `/?menu=1` now -- see boot. The launcher's tile menu is for the
    office TV and for an admin who wants the upload door without a detour. */
 function renderHome(me){
-  var scope = me.teams ? (me.teamCount + (me.teamCount === 1 ? ' team' : ' teams')) : 'Timu zote / All teams';
+  var scope = me.teams ? ('Timu ' + me.teamCount + ' / ' + me.teamCount + (me.teamCount === 1 ? ' team' : ' teams')) : 'Timu zote / All teams';
   var initials = String(me.name || '?').trim().split(/\s+/).slice(0, 2).map(function(w){ return w.charAt(0); }).join('').toUpperCase();
   /* When the admin has closed the system, the portal is not merely refused -- it is not
      offered. A door that is drawn and then slams in somebody's face is worse than no door:
@@ -217,15 +239,15 @@ function renderHome(me){
      is always here, because Calls is never closed. */
   var open = me.systemOpen !== false;
   var tiles =
-      tile('/call', '&#128222;', 'HOPE Calls', 'Orodha za simu, ufuatiliaji, ripoti / call lists & follow-ups')
-    + (open ? tile('/dashboard', '&#128202;', 'Mfumo / System', 'Dashboard, followup, PAR, ripoti zote / the full portal') : '')
-    + (open && me.can.upload ? tile('/upload', '&#128228;', 'Pakia faili / Upload', 'Expected, Defaulters, Received, mikopo / loan files') : '')
+      tile('/call', '&#128222;', 'HOPE Calls', 'Orodha za simu, ufuatiliaji, ripoti / Call lists, follow-ups, reports')
+    + (open ? tile('/dashboard', '&#128202;', 'Mfumo / System', 'Dashboard, followup, PAR, ripoti zote / Dashboard, follow-up, PAR, all reports') : '')
+    + (open && me.can.upload ? tile('/upload', '&#128228;', 'Pakia faili / Upload', 'Expected, Defaulters, Received, mikopo / Expected, Defaulters, Received, loan files') : '')
     /* HOPE LIVE IS GONE (handbook Part 185: "Kill the hope live thing"). It was a wall display at /live; that
        address now shows this launcher, and a wall TV shows the portal's Presentation tab instead. */
-    + (me.can.admin ? tile('/upload?admin=1', '&#128273;', 'Misimbo / Access codes', 'Pakia Access Codes na User Roles / manage who signs in') : '');
+    + (me.can.admin ? tile('/upload?admin=1', '&#128273;', 'Misimbo / Access codes', 'Pakia Access Codes na User Roles / Manage who signs in') : '');
   // Said plainly, once, so nobody spends the morning deciding whether it is broken.
   var closedNote = open ? '' :
-    '<div class="hint">Mfumo umefungwa kwa sasa &mdash; tumia HOPE Calls.<br>'
+    '<div class="hint">Mfumo umefungwa kwa sasa &mdash; tumia HOPE Calls. / '
     + 'The system is closed for now &mdash; please use HOPE Calls.</div>';
   $('view').innerHTML =
     '<div class="card">'
@@ -234,7 +256,7 @@ function renderHome(me){
     + '<button class="btn ghost" id="out">Toka / Sign out</button>'
     + '</div>'
     + '<div class="tiles">' + tiles + '</div>' + closedNote
-    + '<div class="hint">Chagua sehemu unayotaka kuendelea nayo.<br>Choose which part of the system to open.</div>';
+    + '<div class="hint">Chagua sehemu unayotaka kuendelea nayo. / Choose which part of the system to open.</div>';
   // Signing out here signs out of HOPE Calls too (brand.js, HOPESession): one sign-out for the whole system.
   $('out').onclick = function(){ if (window.HOPESession) HOPESession.signOutAll(); else store('hopeCode', null); renderSignIn(); };
 }
@@ -267,13 +289,15 @@ function renderHome(me){
   if (!/[?&]menu=1/.test(window.location.search)){
     var code = load('hopeCode');
     if (code) store('hcTeamCode', code);
-    $('view').innerHTML = '<div class="card" style="text-align:center;color:var(--mut)">Inafungua HOPE Calls&hellip;</div>';
+    // said before the cutter is there (it is not fetched on this way), so the one side is taken here
+    $('view').innerHTML = '<div class="card" style="text-align:center;color:var(--mut)">' + 'Inafungua HOPE Calls… / Opening HOPE Calls…'.split(' / ')[S.lang === 'sw' ? 0 : 1] + '</div>';
     window.location.replace('/call');
     return;
   }
   /* From here down is the `?menu=1` launcher only. A saved code signs you straight back in,
      but a stale or revoked one must not strand it on a spinner -- it falls back to the
      sign-in card with the reason. */
+  withLang_(function(){
   var saved = load('hopeCode');
   if (!saved){ renderSignIn(); return; }
   fetch('/api/me?code=' + encodeURIComponent(saved) + '&via=' + hopeVia_())
@@ -288,6 +312,7 @@ function renderHome(me){
       }
     })
     .catch(function(){ renderSignIn(); });
+  });
 })();
 </script>
 <script src="/brand.js"></script>

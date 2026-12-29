@@ -168,8 +168,7 @@ async function callPress(page, { phone, code, staffId }) {
 }
 const row = key => (db._dump('settings').find(r => r.key === key) || {}).value;
 const deskRow = () => db._dump('access_codes').find(r => r.code === DESK);
-const said = (text, words) => { const [sw, en] = words.split(' / '); return text.includes(sw.trim()) && text.includes(en.trim()); };      // a page that shows both (the launcher)
-const saidEn = (text, words) => { const [sw, en] = words.split(' / '); return text.includes(en.trim()) && !text.includes(sw.trim()); };   // the portal and HOPE Calls: one language at a time, English first
+const saidEn = (text, words) => { const [sw, en] = words.split(' / '); return text.includes(en.trim()) && !text.includes(sw.trim()); };   // every page: one language at a time, English first (the launcher since handbook Part 347)
 const PAIR1 = DESK + OWN.OWN_ID_SEP + A1, PAIR2 = DESK + OWN.OWN_ID_SEP + A2;
 
 /* ------------------------------------------------------------------------------------------------ A. nobody named */
@@ -290,7 +289,7 @@ await pLaunch.goto(base + '/?menu=1');
 await pLaunch.waitForSelector('[data-own-id-box] input', { timeout: 12000 }).catch(() => {});
 await settled(pLaunch, 600);
 st = await boxState(pLaunch);
-check('C5 the launcher, holding the code alone: the words are said, the code is back in its box and the Staff ID box is drawn, empty', said(st.err, OWN.OWN_ID_BLANK) && st.codeValue === DESK && st.boxes === 1 && st.id.value === '' && st.stored === '', JSON.stringify({ err: st.err.slice(0, 80), code: st.codeValue, boxes: st.boxes, stored: st.stored }));
+check('C5 the launcher, holding the code alone: the words are said, the code is back in its box and the Staff ID box is drawn, empty', saidEn(st.err, OWN.OWN_ID_BLANK) && st.codeValue === DESK && st.boxes === 1 && st.id.value === '' && st.stored === '', JSON.stringify({ err: st.err.slice(0, 80), code: st.codeValue, boxes: st.boxes, stored: st.stored }));
 check('C5 the box sits under the code box with a gap of its own (the launcher leaves none: the two boxes must not touch), as wide as the code box', !!st.id && st.id.rect.top - st.codeRect.bottom >= 6 && st.id.rect.top - st.codeRect.bottom < 40 && Math.abs(st.id.rect.width - st.codeRect.width) < 3, JSON.stringify([st.id && st.id.rect, st.codeRect]));
 await shot(pLaunch, 'own-8-launcher-asked.png');
 await pLaunch.fill('[data-own-id-box] input', A1);
@@ -356,7 +355,7 @@ await pSmall.goto(base + '/?menu=1');
 await pSmall.waitForSelector('[data-own-id-box] input', { timeout: 12000 }).catch(() => {});
 await settled(pSmall, 600);
 st = await boxState(pSmall);
-check('C9 and the launcher\'s too', said(st.err, OWN.OWN_ID_BLANK) && st.boxes === 1 && inside(st) && st.codeValue === DESK, JSON.stringify([st.id && st.id.rect, st.codeRect, st.err.slice(0, 60)]));
+check('C9 and the launcher\'s too', saidEn(st.err, OWN.OWN_ID_BLANK) && st.boxes === 1 && inside(st) && st.codeValue === DESK, JSON.stringify([st.id && st.id.rect, st.codeRect, st.err.slice(0, 60)]));
 await shot(pSmall, 'own-11-launcher-phone.png');
 
 /* ------------------------------------------------------------------------------------------------ D. the role is taken off */

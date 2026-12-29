@@ -198,6 +198,7 @@ export function sourceFiles(root) {
   walk(path.join(root, 'public/mod'), (f) => /\.js$/.test(f) && !/hopeai-report\.js$|[\\/]lang\.js$/.test(f));
   out.push(path.join(root, 'public/brand.js'));
   out.push(path.join(root, 'public/upload.html'));
+  out.push(path.join(root, 'public/home.html'));       // its menu loads the portal's cutter (Part 347)
   walk(path.join(root, 'api'), (f) => /\.js$/.test(f) && !/annual-holders-data\.js$|claudian-knowledge\.js$|claudian-cards-data\.js$|claudian-data\.js$|claudian-people\.js$|claudian-faq-keys\.js$|api[\\/]ingest\.js$/.test(f));
   out.push(path.join(root, 'server.js'));
   return out;
