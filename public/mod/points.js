@@ -244,7 +244,6 @@ VIEWS.pointsrep = function(){
         + kpi(t('Marked paid'), money(k.paid), null, k.paid ? 'good' : '')
         + kpi(t('People blacklisted'), money(k.blacklisted))
       + '</div>' + notes + bonusTable_(d.amounts) + ptPilot_(d);
-    bonusAskLock_(d, 'pointsrep');
     /* Each figure is read by its own key: the core draws the total row from the same columns with an object of its own that has no `parts`, and a getter
        that reached into `r.parts` threw there (found in the first real-browser run). A part that was not measured is null, so a column nobody was measured in
        has a blank total and not a nought. The copy keeps every field of the row: the card and the payment read the row they are handed. */

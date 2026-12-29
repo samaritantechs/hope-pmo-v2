@@ -1,9 +1,9 @@
-/* THE MONDAY LOCK IN A REAL BROWSER (handbook Part 352): the REAL public/app.html, public/mod/bonus.js, points.js and accom.js against the REAL server
+/* THE MONDAY LOCK IN A REAL BROWSER (handbook Parts 352 and 356): the REAL public/app.html, public/mod/bonus.js, points.js and accom.js against the REAL server
    over the repository's own fake database. The owner, 29 Dec 2026: "we'll have to always hardcore last week performances every Monday at day turn so that
    reports are viewed in the morning" ... "Yes Monday lock". Held:
 
-     1. Finance opens the Weekly bonus and last week is locked by itself (the page asks the quiet door once): the bar reads "Locked <date>", with no
-        "Lock again" for Finance, and nothing of the screen is lost while it happens;
+     1. Finance opens the Weekly bonus and steps the weeks with the arrows: NOTHING is locked by it, the bar reads "Not locked yet" ("Pressing the foward
+        and back weeks shouldnt lock points man", 29 Dec). The nightly timer's own request then locks it: the bar reads "Locked <date>", no "Lock again" for Finance;
      2. the admin triples the ladder: last week's amounts stay as locked;
      3. the admin presses "Lock again": last week takes the new ladder;
      4. the top switch: "Imefungwa", "Funga upya"; the earners' list carries the lock too; at phone width nothing scrolls sideways.
@@ -110,9 +110,20 @@ await section('1', async () => {
     check('1. (run on a Monday before 4:00) the week waits: the bar says when it locks', /Locks on Monday at 4 am/.test(await viewText(finance)), await viewText(finance));
     return;
   }
+  await waitText(finance, /Not locked yet/);
+  for (const step of ['-1', '-1', '1', '1']) { await finance.locator('#view [data-week-step="' + step + '"]').first().click(); await finance.waitForTimeout(500); }
+  await waitText(finance, /GRACE GMO/);
+  await waitText(finance, /Not locked yet/);
+  check('1a. opening the week and stepping the arrows back and forth locks nothing', db._dump('bonus_weeks').length === 0, JSON.stringify(db._dump('bonus_weeks').map(r => [r.week_start, r.kind])));
+  const page0 = await fetch(base + '/api/keep-week', { headers: { 'user-agent': 'Mozilla/5.0 (made-up browser)' } }).then(r => r.json());
+  check('1b. a browser asking the door locks nothing either', page0.ok === true && page0.locked === 0 && db._dump('bonus_weeks').length === 0, JSON.stringify(page0));
+  const timer = await fetch(base + '/api/keep-week', { headers: { 'user-agent': 'vercel-cron/1.0' } }).then(r => r.json());
+  check('1c. the nightly timer\'s own request locks last week', timer.ok === true && db._dump('bonus_weeks').filter(r => r.week_start === WEEK).length === 2, JSON.stringify(timer));
+  await finance.locator('#view [data-week-step="-1"]').first().click();
+  await finance.waitForTimeout(500);
+  await finance.locator('#view [data-week-step="1"]').first().click();
   await waitText(finance, /Locked 20\d\d-\d\d-\d\d \d\d:\d\d/);
-  check('1a. last week is locked by itself at the first opening, and the rows stay on the screen', /GRACE GMO/.test(await viewText(finance)) && db._dump('bonus_weeks').filter(r => r.week_start === WEEK).length === 2, JSON.stringify(db._dump('bonus_weeks').map(r => [r.week_start, r.kind])));
-  check('1b. Finance is offered no "Lock again"', !(await lockButton(finance)));
+  check('1d. Finance is offered no "Lock again"', !(await lockButton(finance)));
   await shot(finance, 'bonus-lock-finance.png');
 });
 

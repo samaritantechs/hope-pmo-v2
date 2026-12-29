@@ -153,8 +153,8 @@ function bonusRoleBox_(rows){
     + '</select></span>';
 }
 
-/* ---- THE MONDAY LOCK (handbook Part 352): a finished week's figures as they stood, said on the week bar of the three screens. The admin can lock LAST WEEK again (a late file or call, levels meant for that week). A week
-   whose Monday hour has passed but has no lock yet is asked for once, through the portal's own quiet door (api/keep-week.js), and the screen is drawn again with it. ---- */
+/* ---- THE MONDAY LOCK (handbook Part 352): a finished week's figures as they stood, said on the week bar of the three screens. The admin can lock LAST WEEK again (a late file or call, levels meant for that week).
+   NO SCREEN LOCKS A WEEK, NOT EVEN BY ITS ARROWS (Part 356): only the nightly job does. ---- */
 function bonusHeld_(d){ return !!(d && d.lock && d.lock.state === 'locked'); }
 function bonusLockChip_(d){
   var k = d.lock || {}, admin = typeof allowed === 'function' && allowed('settings');
@@ -164,13 +164,6 @@ function bonusLockChip_(d){
   if (k.state === 'due') return ' <span class="chip warn">' + esc(t('Not locked yet')) + '</span>';
   if (k.state === 'unready' && admin) return ' <span class="chip warn">' + esc(bonusT_('Not locked: run {f}', { f: k.file })) + '</span>';
   return '';
-}
-function bonusAskLock_(d, view){
-  if (!d || !d.lock || d.lock.state !== 'due' || typeof fetch !== 'function') return;
-  S.lockAsked = S.lockAsked || {};
-  if (S.lockAsked[d.weekOf]) return;                 // once a visit for a week: a week that cannot be locked yet stays as it reads
-  S.lockAsked[d.weekOf] = 1;
-  fetch('/api/keep-week').then(function(r){ return r.json(); }).then(function(x){ if (x && x.locked && S.view === view) render(); }).catch(function(){});   // the screen already up stays while the locked figures load under it
 }
 function bonusLockAgain_(btn){
   if (!confirm(t('Lock last week again with the figures and levels of now? What was marked paid stays as it is.'))) return;
@@ -366,7 +359,6 @@ VIEWS.bonusearn = function(){
       + (d.weekOf < d.lastFull && !bonusHeld_(d) ? '<div class="note">' + esc(t('An earlier week: judged by the benchmarks and ladders set today.')) + '</div>' : '')
       + bonusNotes_(d).map(function(x){ return '<div style="margin-top:2px;font-size:12px;color:var(--mut)">' + esc(x) + '</div>'; }).join('')
       + bonusTable_(d.amounts);
-    bonusAskLock_(d, 'bonusearn');
     S.rows = d.rows || [];
     // On the screen the Paid chip is added, and the place stays the LAST column after it (bonusCols_ ends with the place: handbook Part 326).
     var bnCols = bonusCols_(S.rows), bnPlace = bnCols.pop();

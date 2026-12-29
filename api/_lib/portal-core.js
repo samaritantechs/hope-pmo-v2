@@ -7542,10 +7542,11 @@ async function recordRunningWeek_(db, week, nowMs) {
    person's facts, points, level and money; for the accommodation every leader's figures and verdict -- with the ladders and benchmarks they were judged by. What
    stays LIVE is what is decided today: the "paid" marks and the blacklist are laid over a kept week when it is read, the weaknesses logged beside a name are read
    as they stand, and the table of what each role can earn is today's.
-   WHEN: from BONUS_LOCK_HOUR on the Monday ("They should be frozen on monday night 04:00am before we wakeup to office"), asked by the nightly job, which runs in that
-   hour (vercel.json), and by the portal's own quiet door when a screen shows a week that is due (both api/keep-week.js). A phone sends its calls only while HOPE Calls
-   is open, so one that has not sent the weekend's calls by then is not counted until the admin locks the week again. And at ANY hour before a change that would move a finished week (the levels, the weights, a benchmark, the sales
-   target, the seconds that count a call). The two newest finished weeks only: an older week is no longer whole in the book and is read as it always was.
+   WHEN: ONLY THE CLOCK LOCKS A WEEK (handbook Part 356; the owner, 29 Dec 2026: "Pressing the foward and back weeks shouldnt lock points man - we have points from phones
+   and performances and only time can do that"). From BONUS_LOCK_HOUR on the Monday ("They should be frozen on monday night 04:00am before we wakeup to office") the nightly job, which runs in that
+   hour (vercel.json), asks api/keep-week.js; no screen, no arrow and no page that opens locks anything. A phone sends its calls only while HOPE Calls
+   is open, so one that has not sent the weekend's calls by then is not counted until the admin locks the week again. A change that would move a finished week (the levels, the weights, a benchmark, the sales
+   target, the seconds that count a call) locks first a week whose hour HAS passed and the job has not locked. The two newest finished weeks only: an older week is no longer whole in the book and is read as it always was.
    Last week can be locked again by the admin (a late file, a late call, levels meant for that week). Until the table is there nothing is locked and every
    screen works as before. Nothing is added to /api/upload or /api/call.
    ======================================================================================= */
@@ -7563,7 +7564,7 @@ async function bonusLockRead_(db, week, kind) {
   if (error) { if (pointsTableMissing_(error)) return { ready: false, lock: null }; throw new Error(error.message); }
   return { ready: true, lock: data && data.data ? { at: data.locked_at, by: data.locked_by, data: data.data } : null };
 }
-/** What the screen is told about a week: locked, due (the Monday hour has passed: the page asks for it now), waiting (before the hour on Monday), open (not a week that is locked), unready (db/RUN-ME-138 not run). */
+/** What the screen is told about a week: locked, due (the Monday hour has passed and the nightly job has not locked it yet: it does at its next run), waiting (before the hour on Monday), open (not a week that is locked), unready (db/RUN-ME-138 not run). */
 function bonusLockState_(w, nowMs, kept, lockable) {
   if (kept.lock) return { state: 'locked', at: kept.lock.at, by: kept.lock.by || null };
   if (w.current || w.future || !lockable || w.weekOf < addDaysKey(w.lastFull, -7)) return { state: 'open' };
@@ -7600,11 +7601,11 @@ async function bonusFigures_(db, week, kind, settings, nowMs, { kept = false, ag
   return { data: f };
 }
 
-/** LOCK THE FINISHED WEEKS THAT ARE DUE: last week (from the Monday hour, or at once with `now`: a change is about to move it) and the one before it, each report once. The first lock of a week stands. Answers which it locked, never a name or a figure; `ok` is false
+/** LOCK THE FINISHED WEEKS THAT ARE DUE: last week (from the Monday hour) and the one before it, each report once. The first lock of a week stands. Answers which it locked, never a name or a figure; `ok` is false
     when a week that ought to lock could not be read whole. */
-export async function lockDueWeeks(db, nowMs = Date.now(), { now = false, by = 'auto' } = {}) {
+export async function lockDueWeeks(db, nowMs = Date.now(), { kept = false, by = 'auto' } = {}) {
   const lastFull = accomWeekOf(nowMs);
-  const weeks = [addDaysKey(lastFull, -7), lastFull].filter(week => week !== lastFull || now || nowMs >= bonusLockFrom_(week));
+  const weeks = [addDaysKey(lastFull, -7), lastFull].filter(week => week !== lastFull || nowMs >= bonusLockFrom_(week));
   const { data: have, error } = await db.from('bonus_weeks').select('week_start, kind').in('week_start', weeks);
   if (error) { if (pointsTableMissing_(error)) return { ok: true, locked: [] }; throw new Error(error.message); }
   const done = new Set((have || []).map(r => String(r.week_start).slice(0, 10) + '|' + r.kind));
@@ -7614,7 +7615,7 @@ export async function lockDueWeeks(db, nowMs = Date.now(), { now = false, by = '
   for (const week of weeks) {
     for (const kind of BONUS_KINDS) {
       if (done.has(week + '|' + kind)) continue;
-      const f = await bonusFigures_(db, week, kind, settings, nowMs, { kept: now });
+      const f = await bonusFigures_(db, week, kind, settings, nowMs, { kept });
       if (!f) continue;
       if (f.short) { ok = false; continue; }
       const { error: e } = await db.from('bonus_weeks').upsert({ week_start: week, kind, locked_at: new Date(nowMs).toISOString(), locked_by: by, data: f.data }, { onConflict: 'week_start,kind', ignoreDuplicates: true });
@@ -7625,7 +7626,7 @@ export async function lockDueWeeks(db, nowMs = Date.now(), { now = false, by = '
   if (locked.length) noteAnswersChanged(db);
   return { ok, locked };
 }
-/** The lock as the portal's own quiet door asks for it (api/keep-week.js): it never throws, and after a try that could not lock everything it waits ten minutes before the next. */
+/** The lock as the nightly job asks for it (api/keep-week.js): it never throws, and after a try that could not lock everything it waits ten minutes before the next. */
 const lockTries_ = new WeakMap();
 export async function lockOnAsk(db, nowMs = Date.now()) {
   if (nowMs - (lockTries_.get(db) ?? -Infinity) < 10 * 60 * 1000) return { ok: true, locked: 0 };
@@ -7639,10 +7640,11 @@ export async function lockOnAsk(db, nowMs = Date.now()) {
     return { ok: false, locked: 0 };
   }
 }
-/** BEFORE A CHANGE THAT WOULD MOVE A FINISHED WEEK, THE WEEK IS LOCKED AS IT STANDS, at any hour ("a later change of levels never moves them"). A book without the table changes as it always did; figures that cannot all be read refuse the change. */
+/** BEFORE A CHANGE THAT WOULD MOVE A FINISHED WEEK, A WEEK WHOSE HOUR HAS PASSED IS LOCKED AS IT STANDS ("a later change of levels never moves them"); before that hour nothing is locked: only the clock does (Part 356).
+    A book without the table changes as it always did; figures that cannot all be read refuse the change. */
 async function lockBeforeChange_(db, nowMs) {
   let r;
-  try { r = await lockDueWeeks(db, nowMs, { now: true }); } catch (e) { console.error('lockBeforeChange_: ' + errWords(e)); r = { ok: false }; }
+  try { r = await lockDueWeeks(db, nowMs, { kept: true }); } catch (e) { console.error('lockBeforeChange_: ' + errWords(e)); r = { ok: false }; }
   if (!r.ok) throw badRequest('Takwimu za wiki iliyopita hazikusomeka zote sasa hivi, kwa hiyo hakuna kilichobadilishwa: jaribu tena baada ya dakika moja. / Last week\'s figures could not all be read just now, so nothing was changed: try again in a minute.');
 }
 /** LAST WEEK LOCKED AGAIN (admin only, audited): for a file or a call that came in after the lock, or new levels meant for that week. Only last week: its calls are still in the call log. What was marked paid stays as it was paid. */
