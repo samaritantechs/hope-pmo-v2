@@ -6833,7 +6833,8 @@ async function accommodationMine(db, user, args, nowMs) {
     }
     const lockedBench = (kept.lock.data.bench || {})[col] || bench;
     if (r) {
-      return { enrolled: true, role: label, week, bench: lockedBench, sales: r.sales, collection: r.collection, recovery: r.recovery, early: r.early == null ? null : r.early,
+      const [seen] = await lockedEarly_(db, week, [r], nowMs);
+      return { enrolled: true, role: label, week, bench: lockedBench, sales: r.sales, collection: r.collection, recovery: r.recovery, early: seen.early == null ? null : seen.early,
         met: r.met, per: r.per, teams: String(r.teams || '').split(', ').filter(Boolean), onboarding: r.onboarding, weekNote: null, weekState: null, locked: true };
     }
     // nobody of this name or teams is in the locked week: never worked out live beside it
@@ -6936,7 +6937,7 @@ async function accommodationReport(db, user, args, nowMs) {
   // A LOCKED WEEK IS READ AS IT WAS LOCKED (handbook Part 352): only the "paid" marks are today's.
   const kept = w.current ? { ready: true, lock: null } : await bonusLockRead_(db, w.weekOf, 'accom');
   const held = kept.lock && kept.lock.data;
-  const r = held ? await accommodationPaid_(db, w.weekOf, held)
+  const r = held ? await accommodationPaid_(db, w.weekOf, { ...held, rows: await lockedEarly_(db, w.weekOf, held.rows || [], nowMs) })
     : await cachedAnswer(db, 'accommodationReport|' + w.weekOf, user, nowMs, () => accommodationReportCompute_(db, w, nowMs));
   return { ...base, ...r, amounts, lock: bonusLockState_(w, nowMs, kept, Object.keys(accomBenchCols_(settings)).length > 0) };
 }
@@ -6955,6 +6956,21 @@ async function accommodationFigures_(db, w, nowMs, opts) {
   const benchByRoleCol = accomBenchCols_(await readSettings(db));
   const { rows, weekOk, asSaved } = await accommodationRows_(db, benchByRoleCol, w, nowMs, opts);
   return { rows, weekNote: weekOk ? (asSaved ? ACCOM_SAVED_NOTE : null) : ACCOM_WEEK_NOTE, weekState: weekOk ? (asSaved ? 'saved' : null) : 'late', bench: benchByRoleCol };
+}
+/* A WEEK LOCKED BEFORE EARLY COL STOOD ON THE LIST (handbook Part 358). The owner, 29 Dec 2026: "Why isnt early col not filled yet we have the initial reports for the data and each manager should be pivoted
+   their average". Its rows were kept without the figure and the week's initial sheets are still in the book, so each leader's Early Col is read from them, team by team, as the open week reads it. SHOWN ONLY:
+   the verdict, the amount and the benchmark stay as they were locked; a read that fails leaves the column blank, never a nought, and is not remembered. */
+async function lockedEarly_(db, week, rows, nowMs) {
+  if (!rows.some(r => !('early' in r))) return rows;
+  let by;
+  try {
+    by = await cachedAnswer(db, 'lockedEarly|' + week, null, nowMs, async () => {
+      const got = await earlyRead_(db, week, addDaysKey(week, 4));
+      if (!got.ok) throw new Error(got.why);
+      return earlyByTeam_(got, week);
+    });
+  } catch (e) { return rows; }
+  return rows.map(r => ('early' in r ? r : { ...r, early: earlyPctOf_(by, String(r.teams || '').split(', ').filter(Boolean)) }));
 }
 /** The "paid" marks of that week laid over its figures: always read as they stand. */
 async function accommodationPaid_(db, week, f) {

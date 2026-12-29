@@ -14,7 +14,7 @@ it falls behind the code.
 carry on. Do not ask the owner to repeat anything that is written here.**
 
 **As of 29 December 2026** — portal `BUILD 2026-12-29-l` · call app `CALL_BUILD 2026-12-29-d` ·
-Android app `versionCode 21` · handbook `docs/HANDOFF.md` up to **Part 357**.
+Android app `versionCode 21` · handbook `docs/HANDOFF.md` up to **Part 358**.
 
 ---
 
@@ -285,6 +285,7 @@ what was asked, first and directly; say a risk once, briefly; then do it.
 | 29 Dec 2026 | "infact i should set the Point weights by role as we set accomodation benchmarks" · "but put the initials there" | **DONE (#1081, handbook Part 354, ledger A230): the Points report's *Point weights* card has a role picker like the accommodation benchmarks; each role's ten boxes already hold its starting values; "General" is the fallback for a role with none of its own. A finished week is locked before a change.** |
 | 29 Dec 2026 | "Pressing the foward and back weeks shouldnt lock points man - we have points from phones and performances and only time can do that." | **STANDING ORDER: ONLY THE CLOCK LOCKS A FINISHED WEEK. No screen, arrow or page that opens ever locks one. BUILT (#1084, handbook Part 356, ledger A233): `api/keep-week.js` locks for Vercel's cron alone (from 4 am East Africa time); a change of levels, weights, benchmarks, sales target or minimum seconds locks first only a week whose Monday hour has passed.** A chat does not add an on-view or on-open lock. Last week's lock made by a press: `db/FIX-release-week-of-21-dec-lock.sql`, the owner's to run. |
 | 29 Dec 2026 | "I want to grant view only hrstaff data tab to role PMO-DATA, so that from now on everyone uses their staff ID and those who fail to do do are told to check with their GMO or PMO Data (a first name, left out here)" | **BUILT (#1085, handbook Part 357, ledger A234): one switch in Settings, OFF until the owner turns it on, makes everybody sign in with their own staff ID, in HOPE Calls and on the portal; whoever fails is told to check with their GMO or PMO Data (PMO Data's first name, typed in Settings, is added to the words, and is in no file). The tab is the owner's tick in Roles & access (HR staff data for PMO-DATA): view-only, no code change. A chat that adds a door a person opens with a code asks `requireOwnId` there, and never asks it of `/api/upload`, of a lost phone or of whoever can open Settings.** |
+| 29 Dec 2026 | "Why isnt early col not filled yet we have the initial reports for the data and each manager should be pivoted their average - in accomodation" | **DONE (#1087, handbook Part 358, ledger A236): a week locked before the Early Col column existed reads it from that week's initial sheets and shows it; Met, the amounts and the other figures stay as locked.** |
 
 ## 3. What a chat can and cannot reach
 
@@ -310,6 +311,8 @@ what was asked, first and directly; say a risk once, briefly; then do it.
 ## 4. Where the work stands
 
 Newest first. `#` numbers are pull requests on `samaritantechs/hope-pmo-v2`.
+
+- **#1087 — A week locked before Early Col existed shows it from that week's initial sheets (29 Dec; handbook Part 358; ledger A236; `api/_lib/portal-core.js`, `test/bonus-lock.test.mjs`; no page change, no SQL; nothing on `/api/upload` or `/api/call`).** Shown only: Met, the amounts and the other figures stay as locked.
 
 - **#1086 — ADMIN is left out of the talk minutes too (29 Dec; handbook Part 316 addendum 2; ledger A235; `api/_lib/portal-core.js`, the helper's card and ready answer; no page change, no SQL; nothing on `/api/upload` or `/api/call`).** Bundle Reports only: the ADMIN's sign-in names are read once inside the answer kept a minute.
 

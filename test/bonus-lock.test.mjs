@@ -302,3 +302,35 @@ test('A LOCK NEVER PUTS NOTHING OVER A SAVED RECORD: with the week\'s files gone
   const acc = byName(await accom(db));
   assert.deepEqual([acc['GRACE GMO'].sales, acc['GRACE GMO'].collection, acc['GRACE GMO'].recovery, acc['GRACE GMO'].met], [90, 90, 90, true]);
 });
+
+/* Handbook Part 358: a week locked before Early Col stood on the list carries no figure for it. The initial sheets of that week are still in the book. */
+test('A WEEK LOCKED WITHOUT EARLY COL shows it from that week\'s initial sheets, and nothing of its verdict or amount moves; a read that fails leaves it blank', async () => {
+  const EARLY = DAYS.flatMap((d, i) => [['EA', 600000, 0, 'PAID'], ['EB', 400000, 400000, 'UNPAID']].map(([ref, payment_expected, arrears, todays_status]) =>
+    ({ id: 'n' + i + ref, ref, team: 'KONGOWE', snapshot_date: d, snapshot_type: 'initial', weekday: null, payment_expected, arrears, todays_status, upload_batch: 'n' + i, created_at: d + 'T05:00:00.000Z' })));
+  const db = mkdb({ repayment_snapshots: [...RAW.repayment_snapshots.map(r => ({ ...r })), ...EARLY] });
+  await lockDueWeeks(db, MONDAY_LATE);
+  const row = db._dump('bonus_weeks').find(r => r.week_start === WEEK && r.kind === 'accom');
+  for (const r of row.data.rows) delete r.early;                                        // as a week was kept before the column
+  const held = JSON.parse(JSON.stringify(row.data.rows));
+  const list = await accom(db);
+  assert.equal(list.lock.state, 'locked');
+  assert.deepEqual(byName(list)['MUSA MANAGER'].early, 60, 'the ratio of the sums, Monday to Friday');
+  for (const r of list.rows) {
+    const h = held.find(x => x.name === r.name && x.role === r.role);
+    assert.deepEqual([r.met, r.amount, r.sales, r.collection, r.recovery], [h.met, h.amount, h.sales, h.collection, h.recovery]);
+  }
+  const mine = await portalApi(db, { code: 'MM', name: 'MUSA MANAGER', role: 'MANAGER', teams: ['KONGOWE'], tabs: ['accom'] }, 'accommodationMine', {}, WED);
+  assert.deepEqual([mine.locked, mine.early], [true, 60]);
+  assert.equal(byName(list)['GRACE GMO'].early, 60);
+  // nothing was written: the locked week is as it was kept
+  assert.equal('early' in db._dump('bonus_weeks').find(r => r.week_start === WEEK && r.kind === 'accom').data.rows[0], false);
+  // a book that will not answer: blank, never a nought
+  const bad = mkdb({ repayment_snapshots: [...RAW.repayment_snapshots.map(r => ({ ...r })), ...EARLY] });
+  await lockDueWeeks(bad, MONDAY_LATE);
+  for (const r of bad._dump('bonus_weeks').find(x => x.week_start === WEEK && x.kind === 'accom').data.rows) delete r.early;
+  const from = bad.from.bind(bad);
+  bad.from = t => { if (t === 'repayment_snapshots') throw new Error('canceling statement due to statement timeout'); return from(t); };
+  const blank = await accom(bad);
+  assert.equal(byName(blank)['MUSA MANAGER'].early ?? null, null);
+  assert.equal(blank.lock.state, 'locked');
+});
