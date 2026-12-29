@@ -100,3 +100,15 @@ test('THE NIGHTLY TIMER WRITES THE RUNNING WEEK TOO (handbook Part 368), for "th
   assert.deepEqual(running(timer).filter(r => r.metric === 'sales').map(r => [r.name, Number(r.value), Number(r.basis)]), [['KONGOWE', 40, 100]]);
   assert.ok(running(timer).every(r => r.recorded_at === new Date(NOW).toISOString()), 'stamped with the time it was written');
 });
+
+/* A read that fails at night is not written over the week (the same rule keepLastWeek keeps): the next ask tries again. */
+const broken = () => { const p = new Proxy({}, { get: (_, k) => (k === 'then' ? (res, rej) => Promise.resolve({ data: null, error: { message: 'connection reset' } }).then(res, rej) : () => p) }); return p; };
+test('A READ THAT FAILS AT NIGHT WRITES NOTHING OF THE RUNNING WEEK (handbook Part 368)', async () => {
+  const { keepRunningWeek } = await import('../api/_lib/portal-core.js');
+  const db = fakeDb(book({ loans: [{ team: 'KONGOWE', principal_amt: 40, loan_amt: 40, approved_date: '2026-12-15', stage: 'disbursed' }] }));
+  const from = db.from.bind(db);
+  db.from = name => (name === 'pmo_adjustments' ? broken() : from(name));      // the Iliyonasia register does not answer
+  const quiet = console.error; console.error = () => {};
+  try { await keepRunningWeek(db, NOW); } finally { console.error = quiet; }
+  assert.deepEqual(db._dump('performance_records'), []);
+});

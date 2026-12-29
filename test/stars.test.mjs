@@ -484,7 +484,7 @@ function phoneStars() {
   const els = { '#callStars': standIn(), '#starsPop': standIn() };
   const sb = vm.createContext({ $: s => els[s] || null });
   vm.runInContext(one(/^function esc\(s\)\{.*$/m) + '\n' + one(/^function money\(n\)\{.*$/m) + '\n' + call.slice(i, j), sb, { filename: 'call.html (stars)' });
-  return { els, paint: d => vm.runInContext('callStarsPaint_', sb)(d), card: d => vm.runInContext('starsCardHtml_', sb)(d), lanes: (d, now) => vm.runInContext('starsLanesHtml_', sb)(d, now), levels: JSON.parse(vm.runInContext('JSON.stringify(STAR_LEVELS_)', sb)), text: call.slice(i, call.indexOf('function starsRow_(', i)) };
+  return { els, paint: d => vm.runInContext('callStarsPaint_', sb)(d), card: d => vm.runInContext('starsCardHtml_', sb)(d), lanes: (d, now) => vm.runInContext('starsLanesHtml_', sb)(d, now), thisWeek: (a, now) => vm.runInContext('starsNowHtml_', sb)(a, now), levels: JSON.parse(vm.runInContext('JSON.stringify(STAR_LEVELS_)', sb)), text: call.slice(i, call.indexOf('function starsRow_(', i)) };
 }
 function portalStars() {
   const app = read('public/app.html');
@@ -575,6 +575,8 @@ test('THE CARD A TAP OPENS SAYS WHAT THE STARS WERE MEASURED BY: an officer\'s o
   assert.equal(p.lanes({ ...d, starsBasis: 'avg', starsAvg: 25 }, { pct: 100 }).match(/sp-ghost/), null, 'an officer\'s bar is today\'s alone: it has no week to beat');
   const failed = p.lanes(d, false);
   assert.ok(failed.includes('<span>Mauzo / Sales</span><span><b>\u2014</b>') && !failed.includes('<i style=') && !failed.includes('\u2026') && /class="sp-ghost"/.test(failed), 'not had: a dash over last week\'s shadow, never a lane still loading');
+  assert.ok(p.thisWeek({}, false).includes('could not be read just now') && !p.thisWeek({}, false).includes('not measured'), 'a week that could not be read says so, never "not measured"');
+  assert.equal(p.thisWeek({}, null), '');
   const evilAspects = p.card({ stars: 3, starsPct: 87.5, starsBasis: 'week', starsSales: '<img src=x onerror=1>', starsCollection: '<script>', starsRecovery: 70 });
   assert.ok(!/<img|<script/.test(evilAspects + p.lanes(d, { pct: '<img>', sales: '<img src=x onerror=1>', collection: '<script>', recovery: '<b>' })), 'whatever a hostile number carries is drawn as a number or not at all, never as markup');
   // an answer with stars and nothing else (kept by a handset from before the card existed): the level alone, no sentence, no bar

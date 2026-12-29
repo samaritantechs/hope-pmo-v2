@@ -227,6 +227,18 @@ test('A WEEK IN WHICH NOTHING IS BOOKED YET IS NOT MEASURED, never 0% of the sal
   assert.equal(sold.perfAt, '2026-12-15T06:00:00.000Z');
 });
 
+test('THIS WEEK THAT COULD NOT BE READ is said so (false), never "not measured", and the card still answers', async () => {
+  const db = mk();
+  const from = db.from.bind(db);
+  const broken = () => { const p = new Proxy({}, { get: (_, k) => (k === 'then' ? (res, rej) => Promise.resolve({ data: null, error: { message: 'connection reset' } }).then(res, rej) : () => p) }); return p; };
+  db.from = name => (name === 'performance_records' ? broken() : from(name));
+  const quiet = console.error; console.error = () => {};
+  try {
+    const g = await ask(db, 'DEV-G');
+    assert.deepEqual([g.ok, g.perf], [true, false]);
+  } finally { console.error = quiet; }
+});
+
 test('THE RECORD OF LAST WEEK IS ONE ROW, read once a minute for every phone', async () => {
   const db = mk({ bonus_weeks: RECORD(ROWS) });
   const seen = [];

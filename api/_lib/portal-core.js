@@ -7626,8 +7626,8 @@ export async function myPoints(db, me, nowMs = Date.now()) {
       ok: true, weekOf: week, weekEnd: facts.weekEnd, total: row.total, parts: row.parts, level: row.level,
       locked: row.blacklisted ? [] : row.locked, next,
       leader: lead,      // performance points are a leader's: the card shows that line to them only
-      // THIS WEEK'S RESULTS, and LAST WEEK BESIDE THEM (handbook Part 368)
-      perf: !lead ? null : begun ? { sales: one(mine.sales), collection: one(mine.collection), recovery: one(mine.recovery), pct: one(person.starsPct), stars: starsFromPctOfTarget(person.starsPct) }
+      // THIS WEEK'S RESULTS, and LAST WEEK BESIDE THEM (handbook Part 368); false when this week's could not be read, so the card shows a dash and never "not measured"
+      perf: !lead ? null : facts.sources.performance.state === 'failed' ? false : begun ? { sales: one(mine.sales), collection: one(mine.collection), recovery: one(mine.recovery), pct: one(person.starsPct), stars: starsFromPctOfTarget(person.starsPct) }
         : { sales: null, collection: null, recovery: null, pct: null, stars: null },
       perfAt: lead ? facts.perfAt : null,
       last: myLastWeek_(record, lastWeek, name, key, role, cfg),
@@ -7662,7 +7662,11 @@ async function recordRunningWeek_(db, week, nowMs) {
   try {
     await cachedAnswer(db, 'runningWeek|' + week, null, nowMs, async () => {
       let written = true;
-      await weeklyBook_(db, { teams: null }, { weekOf: week }, nowMs, (teams, teamRows, mon, perTarget) => { written = recordPerformance(db, teams, teamRows, mon, nowMs, perTarget); });
+      const mark = readMark(db);
+      await weeklyBook_(db, { teams: null }, { weekOf: week }, nowMs, (teams, teamRows, mon, perTarget) => {
+        // as the finished week is kept (keepLastWeek): nothing worked out without something that failed is written over what was written before
+        written = readFailedSince(db, mark) ? false : recordPerformance(db, teams, teamRows, mon, nowMs, perTarget);
+      });
       return (await written) !== false;
     });
   } catch (e) { console.error('recordRunningWeek_: ' + errWords(e)); }
