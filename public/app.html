@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>HOPE PMO — Portal</title>
-<script src="/mod/lang.js?v=2027-01-02-a"></script>
+<script src="/mod/lang.js?v=2027-01-02-b"></script>
 <style>
   :root{--zebra:#F3F6FB;--b950:#081C4A;--b900:#0B2A6B;--b800:#10357F;--b700:#1D4ED8;--b600:#2563EB;--b500:#3B82F6;--b300:#93C5FD;--b100:#DBEAFE;--b50:#EFF6FF;
         --bg:#F6F8FC;--card:#FFF;--ink:#0F172A;--mut:#64748B;--soft:#94A3B8;--line:#E2E8F0;
@@ -990,7 +990,7 @@ var IMPREST_DEEPLINK_ID = null;
 /* THE BUILD STAMP. Bumped by hand with every front-end change -- there is no build step in
    this system (public/*.html is served exactly as written), so this string IS the version.
    Read it aloud when a screen looks wrong: it says at once whether the fix is even present. */
-var BUILD = '2027-01-02-a';
+var BUILD = '2027-01-02-b';
 /* SECONDS PER SLIDE ON THE PRESENTATION when Settings holds no PRESENT_SECONDS, and for the moment before /api/me has answered.
    "change default slide seconds from 15 to 45 please" -- the owner, 24 Nov 2026. It is the server's own default
    (PRESENT_SECONDS_DEFAULT in api/me.js; a test holds the two together) and the ONE place the page names it: the Presentation
@@ -2799,11 +2799,13 @@ function pickPaintCount_(){
     el.className = n ? 'chip ok' : 'chip mut';
   });
 }
-/* A LONG LIST IS DRAWN IN TWO STEPS (handbook Part 373): 12,000 rows built and laid out at once kept the screen still for half a minute on a slowed computer, at
-   every sort and search letter. The first 300 rows go in at once, with the totals of all of them; the rest follow after a short quiet (tblRest_, from wireTable),
-   in ONE go: many small batches make the browser lay the whole table out again each time. Only the screen is cut: search, sort, totals, Excel and CSV read the
-   rows; the JPG, printing and a place being put back finish it first. tableHtml is the main list's alone; `tableHtml.later` is what it has left to draw. */
-var TBL_DRAW = 0, TBL_WANT = null, TBL_FINISH = null;
+/* A LONG LIST IS DRAWN AS IT IS READ (handbook Parts 373 and 374): 12,000 rows built and laid out at once kept the screen still for half a minute on a slowed
+   computer, at every sort and search letter. The first 300 rows go in at once, with the totals of all of them. THE REST WAIT UNTIL THE READER NEARS THEIR END
+   (tableNear_): the next up to TBL_STEP, and only past those the whole list, each in one go (many small batches make the browser lay the whole table out again
+   each time; a timer that drew the rest by itself held the screen still just as the reader began to use it). Only the screen is cut: search, sort, totals, Excel
+   and CSV read the rows; the JPG, printing, the browser's own Find and a place being put back draw what they need first. tableHtml is the main list's alone;
+   `tableHtml.later` is what it has left to draw. */
+var TBL_STEP = 1500, TBL_WANT = null, TBL_MORE = null, TBL_TB = null;
 function tableHtml(rows, cols, onRow){
   tableHtml.later = null;
   if (!rows.length) return '<div class="msg">'+t('Nothing here yet.')+'</div>';
@@ -2884,7 +2886,7 @@ function wireTable(rows, onRow){
     });
     pickPaintCount_();
   }
-  tblRest_(tableHtml.later);                    // the rest of a long list, after what is on the screen
+  tblRest_(tableHtml.later);                    // the rest of a long list waits for the reader
 }
 function rowOpens_(tr, rows, onRow){ tr.onclick = function(){ onRow(rows[+tr.getAttribute('data-i')]); }; }
 /* THE TICK MUST NOT OPEN THE ROW. Both live on the same <tr>, and without this every tick
@@ -2898,10 +2900,10 @@ function pickTick_(cb){
     pickPaintCount_();
   };
 }
-/* The rest of a long list, above the repeated headers and the total row, wired as wireTable wired the first. */
-function tblAll_(R, tb){
+/* The next rows of a long list, up to `upto`, above the repeated headers and the total row, wired as wireTable wired the first. */
+function tblUpTo_(R, tb, upto){
   var tail = tb.querySelector('tr.hdr2, tr.totrow'), last = tail ? tail.previousElementSibling : tb.lastElementChild, html = '';
-  for (; R.at < R.rows.length; R.at++) html += R.row(R.rows[R.at], R.at);
+  for (var end = Math.min(upto, R.rows.length); R.at < end; R.at++) html += R.row(R.rows[R.at], R.at);
   if (tail) tail.insertAdjacentHTML('beforebegin', html); else tb.insertAdjacentHTML('beforeend', html);
   for (var tr = last.nextElementSibling; tr && tr !== tail; tr = tr.nextElementSibling) {
     if (R.onRow && tr.hasAttribute('data-i')) rowOpens_(tr, R.rows, R.onRow);
@@ -2909,18 +2911,32 @@ function tblAll_(R, tb){
     if (cb) pickTick_(cb);
   }
 }
+/* What is left of a long list: TBL_MORE draws the next of it (up to TBL_STEP rows, then the whole), and with `all` the whole at once. */
 function tblRest_(R){
-  var draw = ++TBL_DRAW, tb = R && document.querySelector('#mainCard tbody'), b = document.querySelector('.body');
-  TBL_FINISH = null;                            // a newer drawing abandons the older one
+  var tb = R && document.querySelector('#mainCard tbody'), b = document.querySelector('.body');
+  TBL_MORE = null; TBL_TB = tb;                 // a newer drawing abandons the older one
   if (!tb) return;
-  TBL_FINISH = function(){ TBL_FINISH = null; if (tb.isConnected) tblAll_(R, tb); };
+  TBL_MORE = function(all){
+    if (tb.isConnected) tblUpTo_(R, tb, all || R.at >= TBL_STEP ? R.rows.length : TBL_STEP);
+    if (R.at >= R.rows.length || !tb.isConnected) TBL_MORE = null;
+  };
   // A place further down is being put back: it has to exist first.
-  if (TBL_WANT && ((b && TBL_WANT.top && b.scrollHeight < TBL_WANT.top + b.clientHeight) || (TBL_WANT.wy && document.documentElement.scrollHeight < TBL_WANT.wy + window.innerHeight))) return TBL_FINISH();
-  setTimeout(function(){ if (draw === TBL_DRAW && TBL_FINISH) TBL_FINISH(); }, 700);
+  var short_ = function(){ return TBL_WANT && ((b && TBL_WANT.top && b.scrollHeight < TBL_WANT.top + b.clientHeight) || (TBL_WANT.wy && document.documentElement.scrollHeight < TBL_WANT.wy + window.innerHeight)); };
+  if (short_()) { TBL_MORE(); if (short_()) tableFinish_(); return; }
+  setTimeout(tableNear_, 0);                    // a screen tall enough to show the end of the first rows already
 }
-/* Everything that reads the screen rather than the rows (the JPG, printing) finishes a list that is still drawing. */
-function tableFinish_(){ if (TBL_FINISH) TBL_FINISH(); }
+/* The reader is nearing the end of what is drawn. */
+function tableNear_(){
+  if (!TBL_MORE || !TBL_TB.isConnected) return;
+  var tail = TBL_TB.querySelector('tr.hdr2, tr.totrow') || TBL_TB.lastElementChild;
+  if (tail.getClientRects().length && tail.getBoundingClientRect().top < window.innerHeight + 1500) TBL_MORE();
+}
+/* Everything that reads the screen rather than the rows (the JPG, printing, the browser's own Find) finishes a list that is part drawn. */
+function tableFinish_(){ if (TBL_MORE) TBL_MORE(true); }
+document.addEventListener('scroll', tableNear_, { capture: true, passive: true });
+window.addEventListener('resize', tableNear_);
 window.addEventListener('beforeprint', tableFinish_);
+document.addEventListener('keydown', function(e){ if ((e.ctrlKey || e.metaKey) && (e.key === 'f' || e.key === 'F')) tableFinish_(); }, true);
 function exportCsv(){
   if (!S.rows.length){ toast(t('nothing'), true); return; }
   var rows = sorted(filtered());
