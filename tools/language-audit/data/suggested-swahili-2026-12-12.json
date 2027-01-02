@@ -4,7 +4,7 @@
     "c": 46,
     "k": 415,
     "n": 240,
-    "sure": 2396
+    "sure": 2398
   },
   "made": "2026-12-12",
   "rows": {
@@ -18589,8 +18589,18 @@
       "flag": "n",
       "note": "a ready answer of the helper (handbook Part 369, officers' weekly stars and the live week): this is the Swahili it already answers with",
       "sw": "Kwenye HOPE Calls gusa nyota zako juu: nyota, ngazi na pointi za wiki iliyopita na wiki hii kando kando, kisha za wiki hii (simu, kazi, ufuatiliaji; kiongozi pia utendaji wa timu: kitengo cha PMO kazi yake tu, credit analyst Sales) na ngazi inayofuata (BRONZE hadi PREMIUM). Kivuli chembamba ni wiki iliyopita. Kistari: haijapimwa. Wiki hii ni hai, inaisha Jumapili. Ni zako tu, bila pesa. Bila nyota hakuna kadi."
+    },
+    "EN-da3ba9": {
+      "en": "I use two phones. How are my calls counted?",
+      "sw": "Nikitumia simu mbili, simu zangu zinahesabiwaje?",
+      "flag": ""
+    },
+    "EN-442eac": {
+      "en": "Each phone signs in with its own number and both stay signed in. On the Presentation, Report and Call Reports you are ONE line: calls and talk time add up, and a customer you spoke to from both phones counts once a day. Each phone's own home screen counts only its own calls.",
+      "sw": "Kila simu inaingia kwa namba yake na zote mbili zinabaki zimeingia. Kwenye Presentation, Ripoti na Call Reports unaonekana mstari MMOJA: simu na muda wa mazungumzo vinajumlishwa, na mteja uliyeongea naye kwa simu zote mbili anahesabiwa mara moja kwa siku. Skrini ya mwanzo ya kila simu inahesabu simu zake tu.",
+      "flag": ""
     }
   },
-  "total": 3094,
-  "updated": "2026-12-29, later: the helper's three ready answers that handbook Part 369 reworded (stars levels, points level, this week's points); their rows carry the Swahili the answer already answers with. Before it, 2026-12-29: the helper's ready answers as handbook Part 348 reworded them (one language each); their rows carry the Swahili the answer already answers with. Before it, 2026-12-28, later: the helper's ready answer about the top language switch as handbook Part 340 brought it up to date (the row of its Part 338 wording stays beside it). Before it, 2026-12-28: the helper's two ready answers of handbook Part 338 (the top language switch; the Role box of the Weekly bonus lists). Before it, 2026-12-26: a suggestion for each of the English-only rows that had none (the phrases added between 12 and 26 Dec, the changes of 26 Dec included: the Annual report's slides and lists of the teams, GMOs, OPMs, managers and PMOs, and last the helper's ready answers about a code several people share)"
+  "total": 3096,
+  "updated": "2027-01-02: the helper's ready answer about two phones (handbook Part 371); its rows carry the Swahili the answer already answers with. Before it, 2026-12-29, later: the helper's three ready answers that handbook Part 369 reworded (stars levels, points level, this week's points); their rows carry the Swahili the answer already answers with. Before it, 2026-12-29: the helper's ready answers as handbook Part 348 reworded them (one language each); their rows carry the Swahili the answer already answers with. Before it, 2026-12-28, later: the helper's ready answer about the top language switch as handbook Part 340 brought it up to date (the row of its Part 338 wording stays beside it). Before it, 2026-12-28: the helper's two ready answers of handbook Part 338 (the top language switch; the Role box of the Weekly bonus lists). Before it, 2026-12-26: a suggestion for each of the English-only rows that had none (the phrases added between 12 and 26 Dec, the changes of 26 Dec included: the Annual report's slides and lists of the teams, GMOs, OPMs, managers and PMOs, and last the helper's ready answers about a code several people share)"
 }

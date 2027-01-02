@@ -304,7 +304,7 @@ test('A LOST PHONE\'S LINE IS NOT A LEVEL AND STAYS; THE VIEWER IS ALWAYS SEEN, 
   assert.deepEqual(await Promise.all(lines), [1, 1, 1], 'the lost phone\'s line is in every limited report, as in the unrestricted one');
   const two = open({ tweak: b => { b.call_users.push(lead('0711000204', 'MENEJA M1', 'KONGOWE', 'MANAGEMENT')); b.call_logs.push(...logs('0711000204', 'KONGOWE', 2)); } });
   const d = await rep(two, DEV.M1);
-  assert.deepEqual(names(d), ['MENEJA M1', 'MENEJA M1', LOST, 'OFISA A1', 'OFISA A3'], 'the viewer\'s second phone is the viewer: both lines are theirs');
+  assert.deepEqual(names(d), ['MENEJA M1', LOST, 'OFISA A1', 'OFISA A3'], 'the viewer\'s second phone is the viewer: one line, theirs (2 Jan 2027, Part 371)');
   assert.equal(d.totals.calls, 20);
   addsUp(d, 'two phones');
   // a viewer only the report\'s name matches (no registration of their own in the list) is still themselves: the OPM\'s typed rule shows no Officer
