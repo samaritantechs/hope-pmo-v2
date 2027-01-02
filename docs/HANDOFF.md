@@ -21610,3 +21610,36 @@ Since Part 344 the button read the language the screen was in (SW on a Swahili s
 **5. What it costs.** Nothing new on the server: the same number of sync requests (one fewer at each return), far fewer call rows in each after the first of the day, no read added, no SQL, nothing on `/api/upload`. A call of an earlier day that reaches the phone's log after today's first sync would wait for tomorrow's first sync.
 
 **6. Checked.** `npm test`; `test/call-sync-since.test.mjs` (the page's own functions with a made-up clock); `test/week-turn.test.mjs` (the return now asks once); `tools/browser-checks/call-long-list.mjs` (1,500 made-up customers: a late row opens, the place holds through redraws and a restart; three of its checks fail on the page as it was); the other kept browser checks that open the phone page. Two of those were already failing on the live code (a word renamed and the 29 Dec add-only comments) and are brought up to date. The helper's card `calls-sync-call-log` says what a sync sends now. Not tried on a real phone.
+
+## Part 373 -- the portal's long lists froze the screen (2 Jan 2027)
+
+**1. The order.** The same as Part 372: "then the app is heavy i dont knpw wether its postgress or anything else please checkup throuout". This Part is the portal's lists.
+
+**2. What was found, on the code as it was.** The whole table was built and laid out before the screen answered, and again at every sort and at every letter typed in the search box. Made-up customers on the Defaulters Followup tab, a browser slowed four times:
+
+| rows | first shown | a re-sort | one search letter |
+|---|---|---|---|
+| 500 | 1.2 s | 0.9 s | 1.1 s |
+| 3,000 | 7.1 s | 6.1 s | 4.9 s |
+| 12,000 | 27 s | 44 s | 29 s |
+
+Sorting and filtering the rows take tens of milliseconds. The time is the browser building and laying out the table, about half of it the layout.
+
+**3. What changed (`public/app.html`, `BUILD 2027-01-02-a`).**
+- `tableHtml` draws the first 300 rows. The totals, the repeated header row and the colours are worked out from every row, as before; what is left to draw is `tableHtml.later`.
+- `wireTable` hands that to `tblRest_`, which adds the rest after 700 ms of quiet, above the repeated header and total rows, in ONE go. Many small batches were tried first and dropped: the browser lays the whole table out again at each one, and twenty batches cost several times one drawing.
+- A newer drawing abandons the older one: a letter typed inside the quiet draws 300 rows again, not everything.
+- A redraw while the reader is further down than 300 rows reach (a sort, a filter, or a quiet refresh nobody asked for) draws the whole list first, so the place holds.
+- `saveJpg` and printing finish the drawing first (`tableFinish_`). Excel and CSV read the rows, not the screen. A row added later opens and ticks like the first ones (`rowOpens_`, `pickTick_`).
+
+**4. After, same machine and rows:**
+
+| rows | first shown | every row there | a re-sort |
+|---|---|---|---|
+| 500 | 0.7 s | 1.0 s | 0.5 s |
+| 3,000 | 0.6 s | 2.0 s | 0.8 s |
+| 12,000 | 0.8 s | 5.9 s | 1.6 s |
+
+**5. What it costs, and what it does not do.** Nothing on the server, and no read added. The core page is about 4 KB bigger (the ceiling in `test/pages.test.mjs` went from 620,000 to 625,000 characters). Once every row is drawn the browser holds them all, so a very long list is still heavier than a short one. The browser's find-on-page finds a later row only once it is drawn (under a second). The server still sends the whole list (about 5 MB before compression for 12,000 made-up rows): cutting that is a larger change at the server and was not made. No helper card: nothing a person reads or does has changed.
+
+**6. Checked.** `npm test`; `tools/browser-checks/portal-long-list.mjs` (1,500 made-up customers: the first 300 and the totals at once, every row once and in order, a late row opens and ticks, Excel and JPG whole, the place held through a sort and a quiet redraw, a search draws the whole list once; on the page as it was, its first-300 check and three others fail); every kept browser check that opens the portal. Not tried on a real computer of the company's.

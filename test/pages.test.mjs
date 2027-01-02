@@ -3344,7 +3344,8 @@ test('the portal modules: each parses, each view is mapped once, the core guards
   const vercel = JSON.parse(readFileSync(join(PUBLIC, '..', 'vercel.json'), 'utf-8'));
   assert.ok(vercel.headers.some(h => h.source === '/mod/(.*)' && h.headers.some(x => x.key === 'Cache-Control' && /no-cache/.test(x.value))), 'modules are served like the page: revalidated, never stale');
   // The whole point. 977 KB before; the core must not grow back to that without somebody noticing.
-  assert.ok(core.length < 620000, 'the core page is ' + core.length + ' bytes -- a screen that does not pivot results belongs in a module');
+  // 620,000 -> 625,000 on 2 Jan 2027 (handbook Part 373): the working screens' own table drawing, which answers before a long list is whole.
+  assert.ok(core.length < 625000, 'the core page is ' + core.length + ' bytes -- a screen that does not pivot results belongs in a module');
 });
 
 /* "Everywhere, upload page inclusive .. don't lose functionality efficiency". The upload page
