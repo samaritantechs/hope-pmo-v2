@@ -289,6 +289,8 @@ await section('5', async () => {
   const { page } = A;
   await page.waitForSelector('#accomBenchRole');
   await page.selectOption('#accomBenchRole', 'MANAGER'); await settle(page, 200);
+  // The tips answer redraws the screen a few seconds after sign-in: waited for, so it cannot land while a figure is being typed.
+  await page.waitForFunction(() => !!S.tips); await settle(page, 200);
   const saved = await page.inputValue('#accomBenchAmount');
   await page.fill('#accomBenchAmount', '47000');
   const before = A.asked.length;
@@ -314,7 +316,7 @@ await section('6', async () => {
   await settle(page);
   const w = await card(page);
   check('6a. the admin\'s supervising view of Accommodation: the sorter and the English headings', w.title === 'List' && w.inTitle && same(w.options, ['All roles (3)', 'GMO (1)', 'MANAGER (2)']) && same(w.heads.filter(x => x !== 'S/N'), EN.accom)
-    && w.foot === 'Showing 3 of 3 \u00b7 Week ' + WEEK + ' \u2192 ' + addDaysKey(WEEK, 6) + ' \u00b7 3 enrolled \u00b7 2 met the benchmark \u00b7 tap a row to see the leader\'s card \u00b7 total row: ~ is the average', [w.options, w.heads, w.foot]);
+    && w.foot === 'Showing 3 of 3 \u00b7 Week ' + WEEK + ' \u2192 ' + addDaysKey(WEEK, 6) + ' \u00b7 3 enrolled \u00b7 2 met the benchmark \u00b7 tap a row to see their card \u00b7 total row: ~ is the average', [w.options, w.heads, w.foot]);
   await choose(page, 'GMO');
   const g = await card(page);
   check('6b. GMO there: one leader', same(colOf(g, 'Name'), ['THE GMO']) && g.count === '1/3', g.rows);

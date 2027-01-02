@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>HOPE PMO — Portal</title>
-<script src="/mod/lang.js?v=2026-12-29-q"></script>
+<script src="/mod/lang.js?v=2027-01-02-a"></script>
 <style>
   :root{--zebra:#F3F6FB;--b950:#081C4A;--b900:#0B2A6B;--b800:#10357F;--b700:#1D4ED8;--b600:#2563EB;--b500:#3B82F6;--b300:#93C5FD;--b100:#DBEAFE;--b50:#EFF6FF;
         --bg:#F6F8FC;--card:#FFF;--ink:#0F172A;--mut:#64748B;--soft:#94A3B8;--line:#E2E8F0;
@@ -990,7 +990,7 @@ var IMPREST_DEEPLINK_ID = null;
 /* THE BUILD STAMP. Bumped by hand with every front-end change -- there is no build step in
    this system (public/*.html is served exactly as written), so this string IS the version.
    Read it aloud when a screen looks wrong: it says at once whether the fix is even present. */
-var BUILD = '2026-12-29-q';
+var BUILD = '2027-01-02-a';
 /* SECONDS PER SLIDE ON THE PRESENTATION when Settings holds no PRESENT_SECONDS, and for the moment before /api/me has answered.
    "change default slide seconds from 15 to 45 please" -- the owner, 24 Nov 2026. It is the server's own default
    (PRESENT_SECONDS_DEFAULT in api/me.js; a test holds the two together) and the ONE place the page names it: the Presentation
@@ -2799,7 +2799,13 @@ function pickPaintCount_(){
     el.className = n ? 'chip ok' : 'chip mut';
   });
 }
+/* A LONG LIST IS DRAWN IN TWO STEPS (handbook Part 373): 12,000 rows built and laid out at once kept the screen still for half a minute on a slowed computer, at
+   every sort and search letter. The first 300 rows go in at once, with the totals of all of them; the rest follow after a short quiet (tblRest_, from wireTable),
+   in ONE go: many small batches make the browser lay the whole table out again each time. Only the screen is cut: search, sort, totals, Excel and CSV read the
+   rows; the JPG, printing and a place being put back finish it first. tableHtml is the main list's alone; `tableHtml.later` is what it has left to draw. */
+var TBL_DRAW = 0, TBL_WANT = null, TBL_FINISH = null;
 function tableHtml(rows, cols, onRow){
+  tableHtml.later = null;
   if (!rows.length) return '<div class="msg">'+t('Nothing here yet.')+'</div>';
   var pick = pickOn_();
   var head = (pick ? '<th class="sn"><input type="checkbox" data-pickall="1" title="Chagua zote / select all"></th>' : '')
@@ -2821,7 +2827,7 @@ function tableHtml(rows, cols, onRow){
   // Green at target, red under the JUMLA line, names red with their row's average -- see cellCls_.
   var ctx = colourCtx_(cols, tot, rows);
   ctx.judge = !!S.judging;                     // the dashboard Orodha, while the company's verdict is on its way
-  var body = rows.map(function(r, i){
+  var rowHtml_ = function(r, i){
     return '<tr'+(onRow && !(onRow.can && !onRow.can(r))?' data-i="'+i+'" style="cursor:pointer"':'')+'>'
       + (pick ? '<td class="sn"><input type="checkbox" data-pick="'+esc(pickKeyOf_(r))+'"'
           + (pickHas_(r)?' checked':'')+'></td>' : '')
@@ -2830,7 +2836,10 @@ function tableHtml(rows, cols, onRow){
           var k = cellCls_(r, c, ctx);
           return '<td class="'+(isNum(c)?'r':'')+(c.cls?(' '+c.cls(r)):'')+(k?' '+k:'')+'">'+cellHtml(r,c)+'</td>';
         }).join('') + '</tr>';
-  }).join('');
+  };
+  var upto = Math.min(rows.length, 300);
+  var body = rows.slice(0, upto).map(rowHtml_).join('');
+  if (upto < rows.length) tableHtml.later = { rows: rows, at: upto, row: rowHtml_, onRow: onRow };
   /* THE HEADERS AGAIN, ABOVE THE TOTAL. "repeat the headers from t.sales to abn above the
      grand totals because it is too down to refer": on a list of eighty-odd teams the column
      names are a screen and a half away from the JUMLA row they explain. Only on a long list
@@ -2858,22 +2867,10 @@ function wireTable(rows, onRow){
       paint(true);                                   // in place: the page must not move
     };
   });
-  if (onRow) Array.prototype.forEach.call(document.querySelectorAll('tbody tr[data-i]'), function(tr){
-    tr.onclick = function(){ onRow(rows[+tr.getAttribute('data-i')]); };
-  });
+  if (onRow) Array.prototype.forEach.call(document.querySelectorAll('tbody tr[data-i]'), function(tr){ rowOpens_(tr, rows, onRow); });
   if (pickOn_()) {
     S.pick = S.pick || {};
-    /* THE TICK MUST NOT OPEN THE ROW. Both live on the same <tr>, and without this every tick
-       would also open the drawer over the table somebody is trying to work down. */
-    Array.prototype.forEach.call(document.querySelectorAll('input[data-pick]'), function(cb){
-      cb.onclick = function(ev){ ev.stopPropagation(); };
-      cb.onchange = function(ev){
-        ev.stopPropagation();
-        var k = cb.getAttribute('data-pick');
-        if (cb.checked) S.pick[k] = true; else delete S.pick[k];
-        pickPaintCount_();
-      };
-    });
+    Array.prototype.forEach.call(document.querySelectorAll('input[data-pick]'), pickTick_);
     Array.prototype.forEach.call(document.querySelectorAll('input[data-pickall]'), function(all){
       all.onclick = function(ev){ ev.stopPropagation(); };
       all.onchange = function(){
@@ -2887,7 +2884,43 @@ function wireTable(rows, onRow){
     });
     pickPaintCount_();
   }
+  tblRest_(tableHtml.later);                    // the rest of a long list, after what is on the screen
 }
+function rowOpens_(tr, rows, onRow){ tr.onclick = function(){ onRow(rows[+tr.getAttribute('data-i')]); }; }
+/* THE TICK MUST NOT OPEN THE ROW. Both live on the same <tr>, and without this every tick
+   would also open the drawer over the table somebody is trying to work down. */
+function pickTick_(cb){
+  cb.onclick = function(ev){ ev.stopPropagation(); };
+  cb.onchange = function(ev){
+    ev.stopPropagation();
+    var k = cb.getAttribute('data-pick');
+    if (cb.checked) S.pick[k] = true; else delete S.pick[k];
+    pickPaintCount_();
+  };
+}
+/* The rest of a long list, above the repeated headers and the total row, wired as wireTable wired the first. */
+function tblAll_(R, tb){
+  var tail = tb.querySelector('tr.hdr2, tr.totrow'), last = tail ? tail.previousElementSibling : tb.lastElementChild, html = '';
+  for (; R.at < R.rows.length; R.at++) html += R.row(R.rows[R.at], R.at);
+  if (tail) tail.insertAdjacentHTML('beforebegin', html); else tb.insertAdjacentHTML('beforeend', html);
+  for (var tr = last.nextElementSibling; tr && tr !== tail; tr = tr.nextElementSibling) {
+    if (R.onRow && tr.hasAttribute('data-i')) rowOpens_(tr, R.rows, R.onRow);
+    var cb = pickOn_() && tr.querySelector('input[data-pick]');
+    if (cb) pickTick_(cb);
+  }
+}
+function tblRest_(R){
+  var draw = ++TBL_DRAW, tb = R && document.querySelector('#mainCard tbody'), b = document.querySelector('.body');
+  TBL_FINISH = null;                            // a newer drawing abandons the older one
+  if (!tb) return;
+  TBL_FINISH = function(){ TBL_FINISH = null; if (tb.isConnected) tblAll_(R, tb); };
+  // A place further down is being put back: it has to exist first.
+  if (TBL_WANT && ((b && TBL_WANT.top && b.scrollHeight < TBL_WANT.top + b.clientHeight) || (TBL_WANT.wy && document.documentElement.scrollHeight < TBL_WANT.wy + window.innerHeight))) return TBL_FINISH();
+  setTimeout(function(){ if (draw === TBL_DRAW && TBL_FINISH) TBL_FINISH(); }, 700);
+}
+/* Everything that reads the screen rather than the rows (the JPG, printing) finishes a list that is still drawing. */
+function tableFinish_(){ if (TBL_FINISH) TBL_FINISH(); }
+window.addEventListener('beforeprint', tableFinish_);
 function exportCsv(){
   if (!S.rows.length){ toast(t('nothing'), true); return; }
   var rows = sorted(filtered());
@@ -3169,6 +3202,7 @@ var JPG_UNCLIP = '.jpgshot,.jpgshot *{overflow:visible !important;max-height:non
 
 function saveJpg(el){
   if (!el){ toast(t('nothing'), true); return; }
+  tableFinish_();
   var probe = null;
   try {
     var clone = el.cloneNode(true);
@@ -3522,12 +3556,14 @@ function wireTableSearch(){
    first column. The two positions are read before the redraw and put back after it. Only on
    a redraw of the SAME list -- a new tab still opens at the top, as it should. */
 function paint(keep){
-  var bodyEl = keep ? document.querySelector('.body') : null;
+  var bodyEl = document.querySelector('.body');
   var scEl = keep ? document.querySelector('#mainCard .scroll') : null;
-  var top = bodyEl ? bodyEl.scrollTop : 0, left = scEl ? scEl.scrollLeft : 0, wy = keep ? window.scrollY : 0;
+  var top = bodyEl ? bodyEl.scrollTop : 0, left = scEl ? scEl.scrollLeft : 0, wy = window.scrollY;
+  /* The reader's place, asked for or not (a quiet refresh redraws under them): a long list that no longer reaches it is drawn whole first (handbook Part 373). */
+  TBL_WANT = { top: top, wy: wy };
   paintNow_();
-  if (!keep) return;
-  var b2 = document.querySelector('.body'); if (b2) b2.scrollTop = top;
+  TBL_WANT = null;
+  var b2 = document.querySelector('.body'); if (b2 && (keep || top)) b2.scrollTop = top;
   var s2 = document.querySelector('#mainCard .scroll'); if (s2) s2.scrollLeft = left;
   if (wy) window.scrollTo(0, wy);
 }

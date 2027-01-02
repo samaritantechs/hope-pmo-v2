@@ -104,7 +104,7 @@ await section('sign in', async () => {
   await page.waitForFunction(() => typeof S === 'object' && !!S.me);
   await page.evaluate(() => go('annual'));
   await page.waitForSelector('select[data-arg="month"]');
-  await settle();
+  await page.waitForFunction(() => !document.querySelector('.sk'));      // in January the year it opens on holds nothing yet: no table to wait for
   if (Y !== thisYear) { await page.click('button[data-arg="year"][aria-label="Previous year"]'); await page.waitForFunction(y => S.anData && String(S.anData.year) === String(y), Y); await settle(); }
   check('0. the tab opens on the year ' + Y, await page.evaluate(y => String(S.anData.year) === String(y), Y));
 });
