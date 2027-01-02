@@ -23,6 +23,7 @@ export const FAQ_KEYS = {
   'portfolio-call': ['portfolio', 'nje_ya', 'non_portfolio', 'hesabiwa', 'count_as', 'mdhamini', 'guarantor', 'simu_gani', 'which_calls'],
   'targets': ['lengo', 'target', 'goal', 'kiwango', 'takiwa', 'company', 'kampuni', 'early_col', 'ecol', 'yapi', 'makusanyo', 'urejeshaji', 'collection', 'recovery', 'mauzo', 'sales', 'simu_za_portfolio', 'hit'],
   'improve': ['kufikia', 'boresha', 'improve', 'to_reach', 'reach_the', 'reach_my', 'reach_our', 'reach_target', 'nyuma', 'behind', 'ushauri', 'advice', 'nifanye', 'should_i_do', 'how_to_reach', 'ongez', 'increase', 'lengo', 'target', 'rekebisha', 'tips', 'nianze', 'nianzie', 'start', 'chini', 'low', 'hit', 'makusanyo', 'urejeshaji', 'collection', 'recovery'],
+  'two-phones': ['simu_mbili', 'simu_zote_mbili', 'natumia_simu_mbili', 'simu_zangu_mbili', 'mistari_miwili', 'two_phones', 'use_two_phones', 'both_phones', 'two_numbers', 'two_lines', 'my_other_phone', 'simu_mbili_zinahesabiwaje'],
   'reached': ['reached', 'hesabiwa', 'fikiwa', 'connected', 'zilizopokelewa', 'zungumza', 'spoke_to', 'spoken_to', 'reached_percent', 'reach_percent'],
   'percentages': ['makusanyo', 'urejeshaji', 'collection', 'recovery', 'mauzo', 'sales', 'asilimia', 'percent', 'hesabiwa', 'calculated', 'formula', 'rec', 'col', 'divided', 'tofauti', 'difference', 'inatokaje', 'inapimwa', 'worked_out'],
   'dc-ds': ['d_c', 'd_s', 'dc', 'ds', 'installment', 'instalment', 'yaliyokosekana', 'yaliyolipwa', 'missed_installments', 'vifupisho'],

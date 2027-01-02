@@ -330,7 +330,9 @@ test('one definition: every rollup is given the minimum, the outcome is decided 
   assert.match(CORE, /officersReachAsk\(db, nowMs, today, minSecs\)/, 'and the average an officer is measured by is counted by that same minimum');
   assert.match(CORE, /today: callTotals\(roll\),/, 'and reused here');
   assert.match(CORE, /for \(const r of callRollupRows\(inRange, nameOf, min\)\) \{/, 'the boards\' rows');
-  assert.match(CORE, /legacyRollup_\(rollup \|\| callRollupRows\(logs, undefined, rowMin\)\);/, 'the report\'s row road');
+  // since 2 Jan 2027 (Part 371) the row road counts one person's two phones once, so it names its own key; the minimum is still the one read above
+  assert.match(CORE, /legacyRollup_\(rollup \|\| callRollupRows\(logs, countedUnder, rowMin\)\);/, 'the report\'s row road');
+  assert.match(CORE, /const countedUnder = r => \(r\.user_id != null && same\[String\(r\.user_id\)\]\) \|\| r\.user_id;/);
   assert.equal((CORE.match(/outcomeOf\(/g) || []).length, 1, 'the outcome is decided where the rollup is built, and nowhere else');
   // since 23 Dec 2026 (Part 312) the rule is in a file of its own (the Exp.Def report asks it too); call-core takes it from there
   assert.match(jsCode(read('api/_lib/reached.js')), /\? o : \(num\(r\.duration\) > min \? 'CONNECTED' : NO_ANSWER\);/, 'longer than the minimum, never "at least"');

@@ -291,7 +291,7 @@ export const callMinSecsSql = store => {
 /* The report's rollup under one of its two bodies. `min` null = as db/RUN-ME-042 left it (every dial that was not missed is CONNECTED,
    a number row carries no mark); a number = as db/RUN-ME-088 replaced it in place (a dial is CONNECTED only when it lasted longer
    than `min`, otherwise NO ANSWER; every number row says 'MIN:<min>'). */
-function callReportRollup_(store, a, min) {
+function callReportRollup_(store, a, min, same) {
     const from = day10(a.p_from), to = day10(a.p_to);
     const teams = a.p_teams || null;
     const want = teams ? teams.map(KU) : null;
@@ -308,7 +308,8 @@ function callReportRollup_(store, a, min) {
       const day = day10(r.call_date), dur = Number(r.duration) || 0;
       const out = ['MISSED', 'REJECTED', 'BLOCKED'].includes(KU(r.outcome)) ? KU(r.outcome)
         : (min == null || dur > min) ? 'CONNECTED' : 'NO ANSWER';
-      const uid = r.user_id == null ? null : String(r.user_id);
+      const own = r.user_id == null ? null : String(r.user_id);
+      const uid = own != null && same && Object.prototype.hasOwnProperty.call(same, own) ? String(same[own]) : own;   // coalesce(p_same ->> user_id, user_id)
       const team = r.team == null ? null : String(r.team);
       const phone = r.phone == null ? '' : String(r.phone);           // coalesce(phone, '')
       const k = [day, uid, team, cat, out, pf].join('|');
@@ -335,6 +336,12 @@ function callReportRollup_(store, a, min) {
 /** The database with db/RUN-ME-088 run: the function reads the setting's cell itself. */
 export const CALL_REPORT_RPC = {
   call_report_rollup(store, a = {}) { return callReportRollup_(store, a, callMinSecsSql(store)); },
+};
+/** ... and with db/RUN-ME-140 run too: call_report_rollup_people, which counts the sign-ins of one person (p_same) as one. Held to the SQL on a real PostgreSQL by
+    tools/db-checks/two-phones-one-count.mjs. */
+export const CALL_REPORT_SAME_RPC = {
+  ...CALL_REPORT_RPC,
+  call_report_rollup_people(store, a = {}) { return callReportRollup_(store, a, callMinSecsSql(store), a.p_same || null); },
 };
 /** The database as it stood before db/RUN-ME-088 (RUN-ME-042's body): the state in which Reached must NOT be shown. */
 export const CALL_REPORT_OLD_RPC = {

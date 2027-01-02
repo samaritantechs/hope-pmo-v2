@@ -54,6 +54,7 @@ export const FILES = [
   { n: '137', file: 'RUN-ME-137-phone-data-use.sql', makes: ['table phone_data_use'] },
   { n: '138', file: 'RUN-ME-138-bonus-week-lock.sql', makes: ['table bonus_weeks'] },
   { n: '139', file: 'RUN-ME-139-own-ladders.sql', makes: ['table settings_before_139'] },
+  { n: '140', file: 'RUN-ME-140-one-persons-two-phones-count-once.sql', makes: ['function call_report_rollup_people'] },
 ];
 
 /** Every object named above, in file order. */

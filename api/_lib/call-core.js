@@ -3309,6 +3309,56 @@ function windowOf_(from, to, nowMs) {
   const toKey = /^\d{4}-\d{2}-\d{2}$/.test(String(to)) ? to : todayKey(nowMs);
   return { fromKey, toKey };
 }
+/* ONE PERSON'S PHONES ARE ONE LINE (handbook Part 371).
+     "yes combine them in ripoti and call reports too"                                                              -- the owner, 2 Jan 2027
+   The Presentation adds one person's two phones together by their name (db/RUN-ME-092's board); Ripoti and Call Reports kept a line for each of a leader's phones and counted a customer
+   rung from both of a person's phones twice. A registration is one PERSON's when it proves one staff ID ('S:', an officer: as Part 215 had it) or, for a leader, when it carries one
+   access code's name ('L:', as the Presentation adds them up: the name on a leader's registration is the code's). A lost phone is never anybody's (it is kept apart), and the
+   old-registrations line stays several people. The line's name, team, role and number are those of the registration used last (rowAfter_). `same` says which registration each extra
+   one is counted under, for the database (the lowest id: it does not change when a phone syncs). Pure. */
+const personOf_ = (rule, r, s) => (s ? 'S:' + s.id : (r.is_leader && !isLostRole(r.role) && K(r.name) ? 'L:' + K(r.name).replace(/\s+/g, ' ') : null));
+export function linesOf_(users0, staff) {
+  const rule = namesRuleOf(users0, staff);                                    // the rule needs the staff ID column, and a registry that is not empty
+  const cur = {}, speaks = {}, first = {};
+  for (const r of users0) {
+    const uid = String(r.user_id);
+    const { s, old } = namesOfRow(rule, r);
+    const person = personOf_(rule, r, s);
+    cur[uid] = { row: r, s, old, person };
+    if (!person) continue;
+    if (!speaks[person] || rowAfter_(r, speaks[person])) speaks[person] = r;
+    if (!first[person] || uid < first[person]) first[person] = uid;
+  }
+  const same = {};
+  for (const uid of Object.keys(cur)) {
+    const c = cur[uid], r = c.row, b = c.person ? speaks[c.person] : null;
+    if (c.s) Object.assign(c, { key: c.person, name: c.s.name, team: b.team || '', role: b.role || '', phone: b.phone || '', gone: !c.s.active });
+    else if (c.old) Object.assign(c, { key: 'X:' + K(r.team || ''), name: OLD_REG_LABEL, team: r.team || '', role: 'OFFICER', phone: '' });
+    else if (b) Object.assign(c, { key: c.person, name: b.name || '', team: b.team || '', role: b.role || '', phone: b.phone || '' });
+    else Object.assign(c, { key: 'U:' + uid, name: r.name || '', team: r.team || '', role: r.role || '', phone: r.phone || '' });
+    if (c.person && first[c.person] !== uid) same[uid] = first[c.person];
+  }
+  return { rule, cur, same };
+}
+const sameMap_ = (a, b) => { const k = Object.keys(a); return k.length === Object.keys(b).length && k.every(x => a[x] === b[x]); };
+/* THE GROUPED ANSWER. Where somebody holds two or more registrations, the database is asked to count them as one (call_report_rollup_people, db/RUN-ME-140): a customer rung from
+   both of a person's phones is then one customer. Where nobody does, or that file is not run, it is the function as it was (db/RUN-ME-042 / 088), and the one line adds both up.
+   A function said to be missing is not asked for again for five minutes, so a book that has not run the file pays one failed journey, not one a report. */
+const reportSameMissing = new WeakMap();
+const REPORT_SAME_MISSING_MS = 5 * 60 * 1000;
+async function reportRollup_(db, args, same) {
+  if (Object.keys(same).length && !(Date.now() - (reportSameMissing.get(db) || 0) < REPORT_SAME_MISSING_MS)) {
+    const { data, error } = await rpcAll(db, 'call_report_rollup_people', { ...args, p_same: same });
+    if (!error && Array.isArray(data)) return data;
+    if (/could not find the function|PGRST202|42883|function [^ ]+ does not exist/i.test(String((error && ((error.code || '') + ' ' + (error.message || ''))) || ''))) reportSameMissing.set(db, Date.now());
+  }
+  const { data, error } = await rpcAll(db, 'call_report_rollup', args);
+  return !error && Array.isArray(data) ? data : null;              // [] is a real answer (a quiet window); only an ERROR means the function is not there
+}
+/* The people who hold two registrations, as the last report found them, so that the next one can ask the database at once instead of waiting for the registrations to be read. Kept a
+   minute; a report that finds them changed asks again, so its figures are never those of an older list. */
+const reportSameKept = new WeakMap();
+const REPORT_SAME_KEEP_MS = 60 * 1000;
 async function reportCore(db, scopeTeams, from, to, alwaysUid, nowMs, whoUid, rollupOnly, see) {
   const { fromKey, toKey } = windowOf_(from, to, nowMs);
   let scope = null;
@@ -3327,18 +3377,24 @@ async function reportCore(db, scopeTeams, from, to, alwaysUid, nowMs, whoUid, ro
      has to keep working -- limping, as it does today -- between the deploy and the paste. */
   const scopeKeys = scopeTeams && Object.keys(scope || {}).length ? Object.keys(scope) : null;
   let rollup = null;
-  const [users0, teamRows, , staff] = await Promise.all([
-    callUsersAll_(db, nowMs),
+  const usersP = callUsersAll_(db, nowMs), staffP = staffNamesAsk(db, nowMs);   // HR's registry names each officer's line (staffNamesAsk): one small read, kept a minute, never waited for past its budget
+  const linesP = Promise.all([usersP, staffP]).then(([u, st]) => linesOf_(u, st));
+  linesP.catch(() => {});                                                       // a failed read is reported by the wait below, never as an unhandled rejection
+  const keptAt = reportSameKept.get(db);
+  const kept = keptAt && nowMs >= keptAt.at && nowMs - keptAt.at < REPORT_SAME_KEEP_MS ? keptAt.same : null;
+  const [users0, teamRows] = await Promise.all([
+    usersP,
     readTeamsAll(db),
     (async () => {
-      const { data, error } = await rpcAll(db, 'call_report_rollup',
-        { p_from: fromKey, p_to: toKey, p_teams: scopeKeys });
-      // [] is a real answer (a quiet window); only an ERROR means the function is not there.
-      if (!error && Array.isArray(data)) rollup = data;
+      const args = { p_from: fromKey, p_to: toKey, p_teams: scopeKeys };
+      rollup = await reportRollup_(db, args, kept || (await linesP).same);
+      const { same } = await linesP;
+      reportSameKept.set(db, { at: nowMs, same });
+      if (kept && !sameMap_(kept, same)) rollup = await reportRollup_(db, args, same);   // somebody signed in on another phone since the last report
     })(),
-    // HR's registry, to name each officer's line by (staffNamesAsk above): one small read beside the three, kept a minute, never waited for past its budget
-    staffNamesAsk(db, nowMs),
+    staffP,
   ]);
+  const { rule, cur, same } = await linesP;
   let logs = [], rowMin = CALL_MIN_SECS_DEFAULT;
   /* `rollupOnly` is the role averages' company-wide pass (role-reach.js): where the grouped answer is missing or failed it is NOT made from the call rows, which for
      every team of the company is the whole call log of the window. It gives up (the caller keeps no reading and does not ask again for a minute). */
@@ -3361,25 +3417,15 @@ async function reportCore(db, scopeTeams, from, to, alwaysUid, nowMs, whoUid, ro
   }
   // Report by each officer's CURRENT team/name, not the snapshot taken when the call synced --
   // a reassignment must not strand old calls under a team nobody is scoped to see anymore.
-  /* AND THE NAME IS HR'S, FOR WHOEVER SIGNED IN BY STAFF ID (the note above staffNamesAsk). cur[uid] is what the report says of one registration: the line
-     it lands on (key), and that line's name, team, role and number. A leader's row, a lost phone's row, and every row of a book where the rule cannot be
-     applied (no registry, or no staff ID column) is its own line under its stored name, exactly as before ('U:' + uid). An officer's row whose staff ID the
-     registry holds lands on that person's ONE line ('S:' + staff ID). Every other officer's row lands on its team's old-registrations line ('X:' + team). */
-  const rule = namesRuleOf(users0, staff);                                    // the rule needs the staff ID column, and a registry that is not empty
+  /* AND THE NAME IS HR'S, FOR WHOEVER SIGNED IN BY STAFF ID (the note above staffNamesAsk). cur[uid] (linesOf_) is what the report says of one registration: the line it lands on
+     (key), and that line's name, team, role and number. One person's registrations are ONE line: an officer's by the staff ID HR holds ('S:' + staff ID), a leader's by the access
+     code's name ('L:' + name, as the Presentation adds them up). Every other officer's row lands on its team's old-registrations line ('X:' + team), and a lost phone's row, and
+     every row of a book where the rule cannot be applied, is its own line under its stored name ('U:' + uid). */
   const ruleOn = rule.on, colMissing = rule.colMissing;
-  const cur = {}, speaks = {};
-  for (const r of users0) {
-    const uid = String(r.user_id);
-    const { s, old } = namesOfRow(rule, r);
-    cur[uid] = { row: r, s, old };
-    if (s) { const k = 'S:' + s.id; if (!speaks[k] || rowAfter_(r, speaks[k])) speaks[k] = r; }
-  }
-  for (const uid of Object.keys(cur)) {
-    const c = cur[uid], r = c.row;
-    if (c.s) { const b = speaks['S:' + c.s.id]; Object.assign(c, { key: 'S:' + c.s.id, name: c.s.name, team: b.team || '', role: b.role || '', phone: b.phone || '', gone: !c.s.active }); }
-    else if (c.old) Object.assign(c, { key: 'X:' + K(r.team || ''), name: OLD_REG_LABEL, team: r.team || '', role: 'OFFICER', phone: '' });
-    else Object.assign(c, { key: 'U:' + uid, name: r.name || '', team: r.team || '', role: r.role || '', phone: r.phone || '' });
-  }
+  const alwaysId = alwaysUid == null ? null : String(alwaysUid);
+  const alwaysKey = alwaysId && cur[alwaysId] ? cur[alwaysId].key : null;
+  // The viewer's own line: this phone's registration, and any other phone of theirs (one line), whatever team it stands on
+  const mine = (uid, c) => alwaysId != null && (uid === alwaysId || (!!alwaysKey && !!c && c.key === alwaysKey));
   const { posOf } = buildLeaderMaps(teamRows);
   const teamBranch = new Map(teamRows.map(t => [K(t.team), t.branch || null]));
   /* The team's MANAGER, as Teams & Staff names them (a cell that names nobody -- a dash, N/A, "NO MANAGER" -- is nobody: leaderCell, the one reading of a role cell). The Call Reports
@@ -3407,7 +3453,8 @@ async function reportCore(db, scopeTeams, from, to, alwaysUid, nowMs, whoUid, ro
      when the call synced -- a reassignment must not strand old calls under a team nobody is
      scoped to see anymore -- and a leader's OWN calls always count in their OWN report even
      if their home team isn't in scope. */
-  const { roll, legacy } = legacyRollup_(rollup || callRollupRows(logs, undefined, rowMin));
+  const countedUnder = r => (r.user_id != null && same[String(r.user_id)]) || r.user_id;     // one person's phones count once on the row road too
+  const { roll, legacy } = legacyRollup_(rollup || callRollupRows(logs, countedUnder, rowMin));
   // Which minimum the reached numbers were counted by; not known for a rollup from before RUN-ME-088 (or before RUN-ME-042).
   const reach = legacy ? { known: false, min: null } : reachOf_(roll);
   const reachedOr = n => (reach.known ? n : null);
@@ -3420,7 +3467,7 @@ async function reportCore(db, scopeTeams, from, to, alwaysUid, nowMs, whoUid, ro
     const uid = String(g.user_id);
     const c = Object.prototype.hasOwnProperty.call(cur, uid) ? cur[uid] : null;      // null: a call whose registration is gone keeps a line of its own, as before
     const team = c ? c.team : (g.team || '');
-    if (scope && !scope[K(team)] && uid !== alwaysUid) continue;
+    if (scope && !scope[K(team)] && !mine(uid, c)) continue;
     if (hide && (c ? hide.has(c.key) : hideNobody)) continue;
     const key = c ? c.key : 'U:' + uid;
     const day = String(g.day).slice(0, 10), officer = c ? c.name : '';
@@ -3465,8 +3512,8 @@ async function reportCore(db, scopeTeams, from, to, alwaysUid, nowMs, whoUid, ro
     if (g.kind !== 'u') continue;
     const uid = String(g.user_id);
     const key = Object.prototype.hasOwnProperty.call(cur, uid) ? cur[uid].key : 'U:' + uid;
-    // One row a registration, so a line that is ONE registration reads what it read; a line that is several (a staff member's two numbers, a team's old
-    // registrations) adds them up, which counts a customer both of them rang twice: an upper figure, and the only one the grouped answer can give.
+    // One row a registration -- or one a person, where the database counted them as one (db/RUN-ME-140). A line of several rows (a team's old registrations; one person's phones on a
+    // book without that file) adds them up, which counts a customer both rang twice: an upper figure.
     if (users[key]) users[key].uniqN += num(g.uniq);
   }
   /* AN OFFICER WHO MADE NO CALLS IS THE POINT OF THIS REPORT.
@@ -3486,7 +3533,7 @@ async function reportCore(db, scopeTeams, from, to, alwaysUid, nowMs, whoUid, ro
   for (const u of users0) {
     const uid = String(u.user_id), c = cur[uid];
     if (u.active === false) continue;
-    if (scope && !scope[K(c.team)] && uid !== alwaysUid) continue;
+    if (scope && !scope[K(c.team)] && !mine(uid, c)) continue;
     if (c.old) continue;
     if (hide && hide.has(c.key)) continue;
     if (c.s) named++;
@@ -3496,7 +3543,7 @@ async function reportCore(db, scopeTeams, from, to, alwaysUid, nowMs, whoUid, ro
     users[c.key] = newUser(c, c.name, c.team);
   }
   const hasLine = Object.keys(users).some(k => users[k].old);
-  const officersInView = ruleOn && users0.some(u => { const c = cur[String(u.user_id)]; return (c.old || c.s) && u.active !== false && !(scope && !scope[K(c.team)] && String(u.user_id) !== alwaysUid) && !(hide && hide.has(c.key)); });
+  const officersInView = ruleOn && users0.some(u => { const c = cur[String(u.user_id)]; return (c.old || c.s) && u.active !== false && !(scope && !scope[K(c.team)] && !mine(String(u.user_id), c)) && !(hide && hide.has(c.key)); });
   const namesNote = namesNoteOf({ colMissing, hasLine, nobody: officersInView && !named });
 
   const CAT_ORDER = { EXPECTED: 1, DEFAULTER: 2, UNCATEGORIZED: 3, OTHER: 4 };
