@@ -135,6 +135,7 @@ const HAND_WANT = [
   ['138', PENDING, 'table bonus_weeks'],
   ['139', PENDING, 'table settings_before_139'],
   ['140', PENDING, 'function call_report_rollup_people'],
+  ['142', PENDING, 'function call_board_rollup_142'],
 ];
 const EMPTY_WANT = [
   ['104', PENDING, 'table accommodation_payouts'],
@@ -164,6 +165,7 @@ const EMPTY_WANT = [
   ['138', PENDING, 'table bonus_weeks'],
   ['139', PENDING, 'table settings_before_139'],
   ['140', PENDING, 'function call_report_rollup_people'],
+  ['142', PENDING, 'function call_board_rollup_142'],
 ];
 const literal = list => list.map(([n, state, missing], i) => ({ n, file: FILES[i].file, state, missing }));
 

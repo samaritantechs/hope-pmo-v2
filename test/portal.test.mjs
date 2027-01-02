@@ -2,7 +2,7 @@
 // with team scoping checked on the tabs where getting it wrong would leak another team's
 // customers. Clock pinned to Friday 2026-07-24 noon EAT.
 
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { fakeDb } from './fake-db.mjs';
@@ -3913,6 +3913,21 @@ test('the Legal weekly card and the list behind it can be read for any week, bou
   await ask(ADMIN, { period: 'week', weekOf: '2026-08-03' }); assert.equal(folds.length, 1, 'a week that has not begun is this week, and folds like it');
   folds.length = 0;
   await ask(ADMIN, { period: 'today' }); assert.equal(folds.length, 1, 'today folds as before');
+  // ONCE AFTER EACH UPLOAD, not on every look (handbook Part 375): the same server asking again folds nothing new; a new upload stamp does.
+  mock.timers.enable({ apis: ['Date'], now: NOW });
+  try {
+    const one = fakeDb({ ...t, settings: [...(t.settings || []).filter(r => r.key !== 'DATA_VERSION'), { key: 'DATA_VERSION', value: '1' }] }, { rpc: {
+      notice_payments: (store, args) => args.p_refs.map((ref, i) => ({ ref, since: args.p_dates[i], paid: 0, n: 0, last_paid: null, n_phone: 0 })),
+      fold_notice_payments: (store, args) => { folds.push(args.p_before); return 0; } } });
+    const again = () => portalApi(one, ADMIN, 'legalRecoveries', { period: 'week' }, NOW);
+    folds.length = 0;
+    await again(); await again();
+    assert.equal(folds.length, 1, 'the second look reads the ledger without folding again');
+    one._dump('settings').find(r => r.key === 'DATA_VERSION').value = '2';     // an upload on any server stamps anew
+    mock.timers.tick(20001);                                                    // and this server reads it at the latest when its settings are 20 s old
+    await again();
+    assert.equal(folds.length, 2, 'an upload folds it again');
+  } finally { mock.timers.reset(); }
 
   // The card and the list are folded from ONE scoped set of notices (the database filter is the scope; this is the second, in code):
   // the card must never be read off a wider set than the list under it. (In this fixture the two sets are equal, so the break

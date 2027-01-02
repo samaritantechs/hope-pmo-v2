@@ -23,6 +23,36 @@ import { todayKey } from './time.js';
 
 export const ANSWER_TTL_MS = 60000;
 
+/* AN ANSWER WHOSE INPUTS ONLY MOVE BY UPLOAD IS KEPT UNTIL THE NEXT UPLOAD -- 2 Jan 2027 (handbook Part 375).
+   The two heaviest readings the database does (recovery standing, and the Expected Defaulters recovery totals) were asked again
+   every one or two minutes for the same teams, although the decks they are worked out from change only when a file is uploaded.
+   api/upload.js stamps DATA_VERSION on the last slice of every upload, so a kept answer is good while that stamp is unchanged
+   (the register, the write-offs and other corrections laid over it are applied after it, fresh, as before) and for at most
+   STAMP_KEEP_MS, which covers what does not stamp (SQL run by hand, a history delete on another server). */
+export const STAMP_KEEP_MS = 5 * 60 * 1000;
+export const STAMP_READ_MS = 15000;
+const PENDING_JOIN_MS = 60000;   // a kept reading still in flight this long has run past any request's life: nobody joins it (a paused host leaves such)
+const stamps = new WeakMap();
+
+/** The upload stamp (DATA_VERSION), read at most once in STAMP_READ_MS for each server process (one row by its key, and one read
+    for askers that arrive together). null when it cannot be read, and the caller then keeps the one-minute rule. A caller that is
+    reading settings anyway hands its own read to the kept readings instead (`stampOf`), so the question costs it nothing. */
+export async function uploadStamp(db, nowMs) {   // nowMs: the real clock unless a test says otherwise
+  const at = nowMs || Date.now();
+  const hit = stamps.get(db);
+  if (hit && at >= hit.at && at - hit.at < STAMP_READ_MS) return hit.v;
+  const entry = { at, v: null };
+  const forget = () => { if (stamps.get(db) === entry) stamps.delete(db); return null; };
+  entry.v = (async () => {
+    try {
+      const { data, error } = await db.from('settings').select('value').eq('key', 'DATA_VERSION').maybeSingle();
+      return error ? forget() : String((data && data.value) || '');
+    } catch (e) { return forget(); }
+  })();
+  stamps.set(db, entry);
+  return entry.v;
+}
+
 /* Kept against the DATABASE CLIENT, not in a single shared map. In production there is one
    long-lived client, so this behaves exactly as one map would. In a test there is a fresh fake
    per case -- and a shared map would have handed one test's figures to the next, which is a
@@ -61,6 +91,7 @@ export function scopeKey(user, nowMs) {
 export function noteAnswersChanged(db) {
   if (!db) return;
   caches.delete(db);
+  stamps.delete(db);
   /* THINGS THAT ARE KEPT BESIDE THE ANSWERS and go stale with them (the write-off cells, which have a deck day of their own the
      upload has just changed) register to be dropped here, so a write that drops the answers drops those too. In memory only: no read, no
      write, nothing for an upload to wait for. A hook that throws never stops the others, and never the write that called this. */
@@ -71,14 +102,20 @@ const dropHooks = new Set();
 export function onAnswersChanged(fn) { if (typeof fn === 'function') dropHooks.add(fn); }
 
 /** Run `compute` unless the same question was already answered within the last minute.
-    `name` separates one kind of answer from another in the shared map. */
-export async function cachedAnswer(db, name, user, nowMs, compute) {
+    `name` separates one kind of answer from another in the shared map.
+    `keep` (for an answer whose inputs only move by upload): { stamp, keepFor(value) -> ms, alone } -- a kept answer is handed out only
+    while the stamp it was worked out under is still the stamp, and for as long as keepFor said; a null stamp is the one-minute rule.
+    `alone` is for work done behind a response (the month strip's refresh, answerSlot below): it uses what is here, but never leaves a
+    computation for others to wait on -- a paused host can leave one half made -- and hands over only its finished answer. */
+export async function cachedAnswer(db, name, user, nowMs, compute, keep) {
   const bucket = bucketFor(db);
   const key = name + '::' + scopeKey(user, nowMs);
+  const stamp = keep && keep.stamp != null ? keep.stamp : undefined;
   const hit = bucket.get(key);
+  const same = !!hit && hit.stamp === stamp;
   // hit.at <= nowMs guards a clock that jumps backwards, which would otherwise make a stale
   // answer look brand new for as long as the clock stayed behind.
-  if (hit && hit.value !== undefined && hit.at <= nowMs && (nowMs - hit.at) < ANSWER_TTL_MS) return hit.value;
+  if (same && hit.value !== undefined && hit.at <= nowMs && (nowMs - hit.at) < (hit.ms === undefined ? ANSWER_TTL_MS : hit.ms)) return hit.value;
   /* THE QUESTION IN FLIGHT IS SHARED TOO.
 
        "Seva haijibu ndani ya sekunde 45" -- and then again, and again, as people pressed the
@@ -90,15 +127,31 @@ export async function cachedAnswer(db, name, user, nowMs, compute) {
      pending computation itself is handed to everyone who asks the same question while it
      runs: one computation per scope, however many people press the tab. A computation that
      fails is forgotten at once, so the next press asks afresh. */
-  if (hit && hit.pending) return hit.pending;
+  if (same && hit.pending && (!keep || nowMs - hit.at < PENDING_JOIN_MS)) return hit.pending;
+  const done = value => {                     // how long this one is kept: what keepFor says, and never past the minute without a stamp
+    let ms = keep && keep.keepFor ? keep.keepFor(value) : undefined;
+    if (stamp === undefined && ms !== undefined) ms = Math.min(ms, ANSWER_TTL_MS);
+    return { at: nowMs, value, stamp, ms };
+  };
+  if (keep && keep.alone) {
+    return compute().then(value => {
+      const cur = bucket.get(key);
+      if (!cur || (cur.value !== undefined && cur.at < nowMs)) bucket.set(key, done(value));   // never over a computation in flight or a newer answer
+      return value;
+    });
+  }
+  const entry = { at: nowMs, stamp };
   const pending = compute().then(value => {
-    bucket.set(key, { at: nowMs, value });
+    // a newer upload's computation under this name is never written over by this one
+    if (stamp !== undefined && bucket.get(key) !== entry) return value;
+    bucket.set(key, done(value));
     return value;
   }, e => {
     if (bucket.get(key) && bucket.get(key).pending === pending) bucket.delete(key);
     throw e;
   });
-  bucket.set(key, { at: nowMs, pending });
+  entry.pending = pending;
+  bucket.set(key, entry);
   return pending;
 }
 

@@ -43,6 +43,7 @@ import { todayKey, addDaysKey } from './time.js';
 import { collectedOf, num } from './recovery.js';
 import { withAdjDef_ } from './adjustments.js';
 import { noteReadFailed, tableNotThere } from './read-failures.js';
+import { cachedAnswer, uploadStamp, STAMP_KEEP_MS, ANSWER_TTL_MS } from './answer-cache.js';
 
 export const EXPECTED_TOTALS_FN = 'expected_snapshot_totals';
 export const DEFAULTER_TOTALS_FN = 'defaulter_snapshot_totals';
@@ -942,6 +943,20 @@ export async function expdfRecoveryTotals(db, { dates, weekdays, teams = null, s
   return Array.isArray(data) ? data : [];
 }
 
+/** expdfRecoveryTotals for the dashboard, KEPT UNTIL THE NEXT UPLOAD (answer-cache.js): the totals are worked out from the
+    uploaded decks alone, so they are asked again only after an upload, or after STAMP_KEEP_MS. A failed read is not kept.
+    `status` is filled exactly as expdfRecoveryTotals fills it, for every asker of one shared computation. */
+export async function expdfRecoveryTotalsKept(db, user, { dates, weekdays, status = null }, nowMs, { stampOf = uploadStamp, alone = false } = {}) {
+  const stamp = await stampOf(db);   // the real clock: nowMs may be a finished week's pinned Friday
+  const got = await cachedAnswer(db, 'edrTotals|' + (dates || []).join(','), user, nowMs, async () => {
+    const s = {};
+    const rows = await expdfRecoveryTotals(db, { dates, weekdays, teams: user.teams, status: s });
+    return { rows, why: s.why, msg: s.msg };
+  }, { stamp, alone, keepFor: v => (v.rows === null ? 0 : STAMP_KEEP_MS) });
+  if (status && got.rows === null) { status.why = got.why; status.msg = got.msg; }
+  return got.rows;
+}
+
 /* ------------------------------------------------------------------------------ the adders
 
    Named so that a figure reads as what it is. Every screen's sums go through these, so
@@ -1127,6 +1142,23 @@ export async function recoveryStanding(db, { periods, teams = null, status = nul
       currentDeck: r.current_deck ? String(r.current_deck).slice(0, 10) : null });
   }
   return out;
+}
+
+/** recoveryStanding KEPT UNTIL THE NEXT UPLOAD (answer-cache.js): the answer is worked out from the uploaded decks alone, and
+    the register and the confirmed write-offs are laid over it by the caller afterwards, fresh, as before. Returns what
+    recoveryStanding returns; a failed read is kept for the one minute only, as every answer here was before. */
+const STANDING_FAILED_ = Object.freeze({ failed: true });
+export async function recoveryStandingKept(db, user, periods, nowMs, { stampOf = uploadStamp, alone = false } = {}) {
+  const want = standingPeriods(periods);
+  if (!want.length) return new Map();
+  const stamp = await stampOf(db);   // the real clock: nowMs may be a finished week's pinned Friday
+  const st = await cachedAnswer(db, 'recStanding|' + want.map(p => p.from + '~' + p.to).join(','), user, nowMs, async () => {
+    const status = {};
+    const r = await recoveryStanding(db, { periods: want, teams: user.teams, status });
+    return status.failed ? STANDING_FAILED_ : r;
+  }, { stamp, alone, keepFor: v => (v === STANDING_FAILED_ || v === null ? ANSWER_TTL_MS : STAMP_KEEP_MS) });
+  if (st === STANDING_FAILED_) { noteReadFailed(db, RECOVERY_STANDING_FN); return null; }   // noted again: nothing is locked from a kept failure either
+  return st;
 }
 /** The Iliyonasia register laid over a standing: a cell for defaulter-initial on one of the
     team's initial deck dates moves initial; a cell for defaulter-current on the current deck's

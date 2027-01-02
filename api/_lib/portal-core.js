@@ -28,9 +28,9 @@ import { fleetFaultsOpen, fleetFaultSet, fleetCards, fleetCardSave, fleetLicence
 import { expectedTotalsInRange, expectedTotalsLatest, defaulterTotalsInRange,
   totalsAggSlice, monthSummaryRows,
   tCustomers, tExpected, tCollected, tUncollected, tArrears, tPaidOver,
-  recoveryByTeam, expdfRecoveryTotals, EXPDF_RECOVERY_FILE } from './snapshot-totals.js';
-import { cachedAnswer, noteAnswersChanged, answerSlot } from './answer-cache.js';
-import { recoveryStanding, standingWithAdj, standingSum, standingKey, recoveryRuleNote, defaulterDeckDays } from './snapshot-totals.js';
+  recoveryByTeam, expdfRecoveryTotalsKept, EXPDF_RECOVERY_FILE } from './snapshot-totals.js';
+import { cachedAnswer, noteAnswersChanged, answerSlot, onAnswersChanged, STAMP_KEEP_MS } from './answer-cache.js';
+import { recoveryStanding, recoveryStandingKept, standingWithAdj, standingSum, standingKey, recoveryRuleNote, defaulterDeckDays } from './snapshot-totals.js';
 import { pmoBoard, pmoPublicRow, isPmoRole, PMO_BANDS, PMO_BELOW, PMO_ROLE_KEY, PMO_ROLE_DEFAULT,
   PMO_BONUS_KEY, PMO_BONUS_ON_KEY, bonusOn, hasCollectionWord, pmoBand,
   PMO_BAND_TZS_KEY, parsePmoBandTzs, pmoLadder, pmoBelowOf, collectionOf, countCollectionPct,
@@ -4838,6 +4838,7 @@ async function addDemandNotice(db, user, p, nowMs) {
     issued_by: user.name, created_at: new Date(nowMs).toISOString(),
     letter,
   }, ['letter']);
+  noticeFolds.delete(db);   // this customer's payments from today on are folded at the next look
   return { noticeId, ref: d.ref, fine, ...a, paidCount: f.paidCount, ratePct, phone: letter.phone,
     html: demandNoticeHtml(letter, brand) };
 }
@@ -14361,6 +14362,7 @@ async function purgeSnapshots(db, user, p) {
     }
     deleted[key] = hit; total += hit;
   }
+  if (!p.dryRun && total) noteAnswersChanged(db);   // kept answers were worked out from the rows just removed
   return { date, through, dryRun: !!p.dryRun, deleted, total, protectedRows,
     keptForComments: keptForComments || undefined, stillDefaulters: stillDefaulters || undefined,
     neverRemoved: asked.length > wanted.length ? asked.filter(t => SNAPSHOT_SOURCES[t].never).map(t => SNAPSHOT_SOURCES[t].label) : undefined };
@@ -15979,7 +15981,7 @@ const ANNUAL_DEPS = { monthLedgerDays_, ledgerByTeam_, readTeamsAll, settingNum,
   // Which Teams & Staff column a sign-in's role writes: the ONE definition, asked by the report to find the PMOs' sign-ins (their HR start dates).
   codeColumn: codeColumn_ };
 const FN = {
-  dashboard: (db, user, a, now) => buildDashboard(db, user, now),
+  dashboard: (db, user, a, now) => buildDashboard(db, user, now, { stampOf: stampOfSettings_ }),
   annual: (db, user, a, now) => annualReport(db, user, a, now, ANNUAL_DEPS),
   annualBook: (db, user, a, now) => annualBook(db, user, a, now, ANNUAL_DEPS),
   loans, loanPipeline, appsWeekly, appsTab, appCard, expected, defaulters, expectedDefaulters,
@@ -17677,29 +17679,22 @@ async function monthReportCompute_(db, user, asOf, realNowMs) {
      "only saturdays last can work as first on sunday and the same on sunday to monday only
       b/se no collection so dont introduce any rule" / "we default daily and read the files
       as they are by my rules"
-   A PERIOD, per team, for this code's scope, cached per scope for a minute (forty handsets
-   and a dozen screens on one scope ask the database once). The default period is a single
+   A PERIOD, per team, for this code's scope, kept per scope until the next upload (forty
+   handsets and a dozen screens on one scope ask the database once: recoveryStandingKept,
+   snapshot-totals.js, shared with the phone's strip). The default period is a single
    day (from = to = d) -- the files are read exactly as they land, no weekend special case:
    Saturday's evening file standing in as Sunday's morning one is real data, not a rule this
    code adds. A week or month asks a wider period: (Monday, its end), (the 1st, today). The
    register is laid over it here, once, so every reader gets the same corrected figure. null
    means RUN-ME-032 has not been run: the screen keeps its day pairing and says so. `days` is
    day strings for single-day periods; `ranges` is [from, to] pairs for wider ones. */
-const STANDING_FAILED = Object.freeze({ failed: true });
+/* THE UPLOAD STAMP FROM THE SETTINGS THIS SCREEN READS ANYWAY (the memo above): no read of its own. null when they cannot be read, and the
+   kept readings then keep their one-minute rule. */
+const stampOfSettings_ = db => readSettings(db).then(by => String(by.DATA_VERSION || ''), () => null);
 async function recoveryStandingFor_(db, user, days, nowMs, adj = null, ranges = null) {
   const periods = [...new Set((days || []).filter(Boolean))].map(d => ({ from: d, to: d }))
     .concat((ranges || []).filter(r => r && r[0] && r[1]).map(([from, to]) => ({ from, to })));
-  const seen = new Map();
-  for (const p of periods) seen.set(standingKey(p.from, p.to), p);
-  const want = [...seen.values()].sort((a, b) => (a.from + a.to).localeCompare(b.from + b.to));
-  if (!want.length) return new Map();
-  const key = 'recStanding|' + want.map(p => p.from + '~' + p.to).join(',');
-  const st = await cachedAnswer(db, key, user, nowMs, async () => {
-    const status = {};
-    const r = await recoveryStanding(db, { periods: want, teams: user.teams, status });
-    return status.failed ? STANDING_FAILED : r;
-  });
-  if (st === STANDING_FAILED) { noteReadFailed(db, 'recovery_standing'); return null; }     // noted again: nothing is locked from a kept failure either
+  const st = await recoveryStandingKept(db, user, periods, nowMs, { stampOf: stampOfSettings_ });
   if (!st) return null;
   if (!adj) return st;
   const out = new Map();
@@ -18035,7 +18030,7 @@ async function companyMonthRows_(db, user, nowMs) {
     const inHand = theirs.inHand(STRIP_STUCK_MS);
     const slot = { at: nowMs, p: null };
     slot.p = Promise.resolve()
-      .then(() => (inHand !== undefined ? inHand : dashboardFullCompute_(db, all, {}, nowMs).then(ans => { theirs.share(ans); return ans; })))
+      .then(() => (inHand !== undefined ? inHand : dashboardFullCompute_(db, all, {}, nowMs, { alone: true }).then(ans => { theirs.share(ans); return ans; })))
       .then(ans => { noteCompanyOrodha_(db, nowMs, ans); }, () => {});
     STRIP_BUSY.set(db, slot);                                    // the slot is replaced by the next refresh, never cleared: a finished one is waited for no time at all
     STRIP_TRIED.set(db, { at: nowMs, n: (tried ? tried.n : 0) + 1 });
@@ -18312,7 +18307,7 @@ function ledgerWithin_(p, ms) {
   const late = new Promise(res => { t = setTimeout(() => res(null), ms); if (t.unref) t.unref(); });
   return Promise.race([p.then(v => { clearTimeout(t); return v; }, () => { clearTimeout(t); return null; }), late]);
 }
-async function dashboardFullCompute_(db, user, args, nowMs) {
+async function dashboardFullCompute_(db, user, args, nowMs, { alone = false } = {}) {   // alone: the month strip's refresh, behind a response
   const asOf = asOfWeek(nowMs, args && args.weekOf);
   // The REAL today, kept before the pin: a finished week's standing is read at its Sunday,
   // and `today` below is pinned to that week's Friday for every "leo" cell.
@@ -18322,7 +18317,8 @@ async function dashboardFullCompute_(db, user, args, nowMs) {
   nowMs = asOf.ms;
   const today = todayKey(nowMs), mon = weekMondayKey(nowMs), sun = addDaysKey(mon, 6);
   const wdToday = currentWeekday(nowMs);
-  const base = await buildDashboard(db, user, nowMs);
+  const kept = { stampOf: stampOfSettings_, alone };
+  const base = await buildDashboard(db, user, nowMs, kept);
 
   /* THE LOANS TABLE, READ ONCE, AND IT IS NOT THE WHOLE OF IT.
      One read used to carry every loan the company has ever written, with ten columns each, so
@@ -18421,9 +18417,9 @@ async function dashboardFullCompute_(db, user, args, nowMs) {
        day tiles' own arrows, and ITS failure is no longer this week's (each read answers for
        itself). `null` (not `[]`) is this function's way of saying "no answer"; `edrSt` says
        why for this week's read, so the card names the right next step. */
-    within_(expdfRecoveryTotals(db, { dates: WD7.map((wd, i) => addDaysKey(mon, i)), weekdays: WD7, teams: user.teams, status: edrSt }),
+    within_(expdfRecoveryTotalsKept(db, user, { dates: WD7.map((wd, i) => addDaysKey(mon, i)), weekdays: WD7, status: edrSt }, nowMs, kept),
       dashEdrBudget_(), null),
-    within_(expdfRecoveryTotals(db, { dates: WD7.map((wd, i) => addDaysKey(prevMon, i)), weekdays: WD7, teams: user.teams }),
+    within_(expdfRecoveryTotalsKept(db, user, { dates: WD7.map((wd, i) => addDaysKey(prevMon, i)), weekdays: WD7 }, nowMs, kept),
       dashPrevBudget_(), null),
     fetchAll(() => onTeams(db.from('loans')
       /* upload_date rides along because it is the day the admin CHOSE for the report, and a
@@ -20075,13 +20071,26 @@ function officerOf(teamBy, team, roleCol) {
 
    OWED is each customer's arrears at their latest notice, the figure the letter demanded
    against, so Rec % reads: of what the lawyers' letters chased, how much has come in. */
+/* THE FOLD ONCE AFTER EACH UPLOAD, NOT ON EVERY LOOK -- 2 Jan 2027 (handbook Part 375). It copies the payment book's rows of notified
+   customers into their notices' ledger, and the book only grows by upload (a new notice written here, below, folds again; a notice brought in
+   by SQL is caught within STAMP_KEEP_MS). The same rows are recorded; the screens stop waiting half a second for them on every rebuild. */
+const noticeFolds = new WeakMap();
+onAnswersChanged(db => noticeFolds.delete(db));
+async function foldNoticesOnce_(db) {
+  const stamp = await stampOfSettings_(db), hit = noticeFolds.get(db);
+  if (stamp !== null && hit && hit.stamp === stamp && Date.now() - hit.at < STAMP_KEEP_MS) return;   // folded since the last upload
+  const mark = {};                                 // a write drops it (a new notice, an upload here): a fold begun before that is not remembered
+  noticeFolds.set(db, mark);
+  const r = await db.rpc('fold_notice_payments', { p_before: null });
+  if (!(r && r.error) && noticeFolds.get(db) === mark) noticeFolds.set(db, { stamp, at: Date.now() });
+}
 async function legalLedgerWeek_(db, from, to, { fold = true } = {}) {
   /* The fold first -- the book is pruned to two weeks, so the week's payments are copied
      against their notices before being read, exactly as the Legal tab does. Never fatal: a
      database without RUN-ME-041 answers null, and the board says so.
      `fold: false` where the caller has JUST folded through notice_payments (the Legal tab,
      noticePayments_): the same rows, one round trip fewer. */
-  if (fold) { try { await db.rpc('fold_notice_payments', { p_before: null }); } catch (e) { /* said below */ } }
+  if (fold) { try { await foldNoticesOnce_(db); } catch (e) { /* said below */ } }
   try {
     const rows = await fetchAll(() => db.from('notice_payment_ledger')
       .select('ref, since, payment_id, paid_at, amount').gte('paid_at', from).lte('paid_at', to));

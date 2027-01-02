@@ -1998,11 +1998,14 @@ function summaryRun_(db, user, nowMs, key) {
   return pending;
 }
 async function summaryCompute(db, user, nowMs) {
-  const d = await buildDashboard(db, user, nowMs);
+  /* The one settings read of this path carries the upload stamp beside the sales target (handbook Part 375), so the strip's kept recovery
+     reading knows whether anything was uploaded without a read of its own. A read that fails reads as neither, as before. */
+  const settingsP = settingsMany(db, ['SALES_TARGET_MONTHLY', 'DATA_VERSION']).then(get => ({ get, ok: true }), () => ({ get: () => null, ok: false }));
+  const d = await buildDashboard(db, user, nowMs, { stampOf: () => settingsP.then(s => (s.ok ? String(s.get('DATA_VERSION') || '') : null)) });
   const rat = (n, den) => (den > 0 ? n / den : null);
   const mine = rows => rows.filter(r => teamAllowed(user, r.team));
 
-  const monthlyRaw = parseInt(String((await settingGet(db, 'SALES_TARGET_MONTHLY')) || '').replace(/[^0-9]/g, ''), 10);
+  const monthlyRaw = parseInt(String((await settingsP).get('SALES_TARGET_MONTHLY') || '').replace(/[^0-9]/g, ''), 10);
   const monthly = (!monthlyRaw || isNaN(monthlyRaw) || monthlyRaw < 1) ? SALES_TARGET_MONTHLY_DEFAULT : monthlyRaw;
 
   const today = todayKey(nowMs);

@@ -21669,4 +21669,33 @@ Sorting and filtering the rows take tens of milliseconds. The time is the browse
 
 **6. What it costs, and what it does not do.** Someone who scrolls far down a very long list still pays for the drawing, once for each step, when they get there. Search, sort and Excel remain the quick way to a row. The browser menu's "Find" (not the keys) finds only what is drawn. Nothing on the server and no read added. No helper card: nothing a person reads or does has changed.
 
-**7. Checked.** `npm test`; `tools/browser-checks/portal-long-list.mjs` (2,000 made-up customers: nothing more is drawn at the top; nearing the end draws to 1,500, then the whole; a late row opens and ticks; Excel whole; JPG, printing and Ctrl+F draw all; a sort and a quiet redraw keep the place; a search shows only what matches); every kept browser check that opens the portal. One legal check now asks for the whole list before it counts. Not tried on a real computer of the company's.
+**7. Checked.** `npm test`; `tools/browser-checks/portal-long-list.mjs` (2,000 made-up customers: nothing more is drawn at the top; nearing the end draws to 1,500, then the whole; a late row opens and ticks; Excel whole; JPG, printing and Ctrl+F draw all; a sort and a quiet redraw keep the place; a search shows only what matches); every kept browser check that opens the portal. One legal check and the HR staff columns check now ask for the whole list before they count. Not tried on a real computer of the company's.
+
+## Part 375 -- the database's heaviest readings were asked again every minute or two (2 Jan 2027)
+
+**1. The order.** The same: "then the app is heavy i dont knpw wether its postgress or anything else please checkup throuout". The owner ran `db/RUN-ME-141` (read only) and pasted the table it prints (and `db/RUN-ME-140`: *yes*, 39 leaders and 46 officers with two or more sign-ins).
+
+**2. What the database said.** Memory is not the problem (99.8% of reads come from it) and connections are not (22 idle, 1 working). A few readings take most of its time (over 29 days):
+
+| reading | times run | on average | worst |
+|---|---|---|---|
+| recovery standing (`recovery_standing`) | 145,611 | 0.26 s | 7.9 s |
+| Expected Defaulters recovery totals | 24,595 | 1.2 s | 2.0 s (its limit: some were cut off) |
+| the call board (`call_board_rollup`) | 4,944 | 2.4 s | 8.0 s (the limit) |
+| the phone's customer search | 77,195 | 0.14 s | |
+| folding notice payments into the ledger | 16,211 | 0.45 s | |
+
+The first two are worked out from the uploaded defaulter decks alone, and were asked again every one or two minutes for the same teams.
+
+**3. What changed (server only, no app or page change).**
+- **Kept until the next upload.** Recovery standing (the phone's strip and the portal) and the Expected Defaulters totals (the dashboard) are kept per scope and day for as long as the upload stamp (`DATA_VERSION`, written by `api/upload.js` on the last slice) stands, and for five minutes at most (`STAMP_KEEP_MS`: a change made by hand in the database shows by then). The stamp is read from the settings those screens read anyway (the phone's strip reads it in the same query as its sales target): no read added. A failed reading is kept no longer than before.
+- **Nothing waits on work done behind a response.** The month strip's refresh hands over only finished readings, and a reading still in flight after a minute is not waited on (an old check of the strip caught the first version making a dashboard wait on a half-made one).
+- **Notice payments are folded once after each upload** (and after a new notice), not on every look.
+- A history delete on Settings drops the kept readings on that server.
+- **`db/RUN-ME-142`, the owner's to run:** the call board counts each officer's customers without sorting every call, keeps that work in 16 MB of memory and does not compile the query first. Same figures: 2,400 made-up boards compared, none different; about a quarter to a third faster on a test database. Until it is run the board is as it was. `db/RUN-ME-109` has its row (the file makes a small mark, `call_board_rollup_142`, so the list can tell).
+
+**4. What it costs.** Nothing on `/api/upload`; `/api/call` asks the database the same number of times, and the heavy reading far less often. After an upload the new figures show within about twenty seconds (before: up to a minute). A change typed into the database by hand shows in the kept readings within five minutes.
+
+**5. Not done.** A search index for the phone's customer search would speed it and slow uploads: not built. The Expected Defaulters function itself could be made a little faster (about 15 to 20%): not done. The fold could be made faster in the database, but the indexes it needs double the cost of a received-payments upload: not done.
+
+**6. Checked.** `npm test` (the speed budgets unchanged); `test/kept-readings.test.mjs` and new cases in `test/answer-cache.test.mjs` and `test/portal.test.mjs`; `tools/db-checks/pending-migrations.mjs`; the board comparison on a local PostgreSQL 16. Not measured on the live database.

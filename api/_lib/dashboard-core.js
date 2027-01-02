@@ -5,7 +5,7 @@ import { resolveLatestPerKey, upperTeams , teamMatchList } from './snapshots.js'
 import { cachedAnswer } from './answer-cache.js';
 import { expectedTotalsInRange, expectedTotalsLatest, defaulterTotalsInRange, defaulterTotalsLatest,
   tCustomers, tExpected, tCollected, tUncollected, tArrears,
-  recoveryStanding, standingWithAdj, standingSum, standingKey, recoveryRuleNote } from './snapshot-totals.js';
+  recoveryStandingKept, standingWithAdj, standingSum, standingKey, recoveryRuleNote } from './snapshot-totals.js';
 
 /** Narrow a query to the teams the caller may see, or leave it alone for somebody who sees
     everything. One line, used everywhere, so "did this one get narrowed?" is answerable by
@@ -69,11 +69,13 @@ export const SALES_STAGES = ['approved', 'pending_disb', 'disbursed', 'funded', 
 /* The dashboard was measured at 555,000 rows for somebody who sees every team, and it is the
    first thing everybody opens. It is kept for a minute per set of teams -- see
    answer-cache.js, which the officer boards share, since the Presentation deck waits on both. */
-export async function buildDashboard(db, user, nowMs = Date.now()) {
-  return cachedAnswer(db, 'dashboard', user, nowMs, () => buildDashboardUncached(db, user, nowMs));
+/* `stampOf`: how this caller reads the upload stamp (answer-cache.js) when it is reading settings anyway, so the kept recovery reading costs it no read.
+   `alone`: asked behind a response (the month strip), so the kept reading leaves nothing for others to wait on. */
+export async function buildDashboard(db, user, nowMs = Date.now(), { stampOf, alone } = {}) {
+  return cachedAnswer(db, 'dashboard', user, nowMs, () => buildDashboardUncached(db, user, nowMs, { stampOf, alone }));
 }
 
-async function buildDashboardUncached(db, user, nowMs) {
+async function buildDashboardUncached(db, user, nowMs, kept) {
   const today = todayKey(nowMs);
   const wd = currentWeekday(nowMs);
   const iso = isoWeekday(nowMs);
@@ -212,7 +214,8 @@ async function buildDashboardUncached(db, user, nowMs) {
   const weekDays_ = weekend
     ? [...new Set(Object.values(decks.dates || {}).map(d => String(d).slice(0, 10)).filter(Boolean))].sort()
     : [];
-  const stand0 = await recoveryStanding(db, { periods: [today, ...weekDays_], teams: user.teams });
+  // kept until the next upload (answer-cache.js), where it was read again on every rebuild; the callers that read settings anyway hand the upload stamp in with them
+  const stand0 = await recoveryStandingKept(db, user, [today, ...weekDays_], nowMs, kept);
   const todayKeyed = standingKey(today, today);
   const standToday = stand0 && stand0.get(todayKeyed) ? standingWithAdj(stand0.get(todayKeyed), adj) : null;
   let recoveryRule = 'pairing';
