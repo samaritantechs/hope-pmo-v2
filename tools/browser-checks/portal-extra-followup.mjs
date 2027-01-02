@@ -148,7 +148,7 @@ await page.fill('#xfComment', 'Amefariki; kaka yake amesema atalipa.');
 await page.click('#xfSave');
 await page.waitForTimeout(900);
 sec = await secOf(page);
-check('1 Save writes the case in their name and their team, with the ticks and the comment', (() => { const c = world._dump('writeoff_cases').find(x => x.ref === '1001'); return !!c && JSON.stringify(c.reasons) === '[1,3]' && c.comment === 'Amefariki; kaka yake amesema atalipa.' && c.marked_by === 'ASHA JUMA' && c.team === 'KONGOWE'; })(), JSON.stringify(world._dump('writeoff_cases')));
+check('1 Save writes the case in their name and their team, with the ticks and the comment', (() => { const c = world._dump('writeoff_cases').find(x => x.ref === '1001'); return !!c && JSON.stringify(c.reasons) === '[1,3]' && /^\d{4}-\d{2}-\d{2} ASHA JUMA: Amefariki; kaka yake amesema atalipa\.$/.test(c.comment)   /* add-only comments carry the day and who */ && c.marked_by === 'ASHA JUMA' && c.team === 'KONGOWE'; })(), JSON.stringify(world._dump('writeoff_cases')));
 check('1 the checklist is drawn again from the server, ticked, and they were told it is saved', !!sec && sec.boxes.filter(b => b[1]).map(b => b[0]).join('') === '13' && /Saved\./.test(await toastOf(page)));
 await page.setInputFiles('#xfFile', { name: 'barua.pdf', mimeType: 'application/pdf', buffer: Buffer.from(PDF, 'base64') });
 await page.waitForFunction(() => document.querySelectorAll('#xfSec .xffile').length >= 1, null, { timeout: 8000 }).catch(() => {});
@@ -164,7 +164,7 @@ await portalApi(world, ADMIN, 'writeoffConfirm', { ref: '1001', note: 'Bodi imei
 page = await open(world, STAFF);
 await cardOpen(page, '1001');
 sec = await secOf(page);
-check('2 the staff person\'s card shows the checklist LOCKED: the boxes (ticked 1 and 3) and the comment switched off, no Save, no way to add or take off a paper (the papers can still be opened)', !!sec && sec.boxes.every(b => b[2]) && sec.boxes.filter(b => b[1]).map(b => b[0]).join('') === '13' && sec.commentDisabled && !sec.save && !sec.pick && sec.drops === 0 && sec.opens === 1, JSON.stringify(sec));
+check('2 the staff person\'s card shows the checklist LOCKED: the boxes (ticked 1 and 3) switched off, no box to add words to (they are read), no Save, no way to add or take off a paper (the papers can still be opened)', !!sec && sec.boxes.every(b => b[2]) && sec.boxes.filter(b => b[1]).map(b => b[0]).join('') === '13' && sec.comment === undefined && /Amefariki/.test(sec.text) && !sec.save && !sec.pick && sec.drops === 0 && sec.opens === 1, JSON.stringify(sec));
 check('2 it says the ticks are locked for now and to keep following the customer up as usual', !!sec && /locked for now; keep following the customer up as usual/.test(sec.text) && !/Alama zimefungwa/.test(sec.text));
 const body2 = await page.evaluate(() => document.body.innerText);
 check('2 not one word of the write-off, a confirmation, the direct list, what is left out, the audit, or of what the admin wrote, anywhere on their page', findWords(body2, STAFF_CHECKLIST).length === 0 && !/siri|Bodi imeidhinisha|THE ADMIN/.test(body2), JSON.stringify(findWords(body2, STAFF_CHECKLIST)));

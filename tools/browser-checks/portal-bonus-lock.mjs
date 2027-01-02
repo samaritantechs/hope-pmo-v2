@@ -36,7 +36,9 @@ const good = team => [PM('sales', team, 90, WEEK), PM('collection', team, 90, WE
 const BENCH = { GMO: { sales: 90, collection: 90, recovery: 90, amount: 50000 } };
 const LADDER = [{ level: 'BRONZE', min: 50, bonus: 5000 }, { level: 'SILVER', min: 100, bonus: 9000 }, { level: 'GOLD', min: 200, bonus: 12000 }, { level: 'TITANIUM', min: 250, bonus: 20000 }];
 const data = {
-  settings: [{ key: 'SYSTEM_OPEN', value: 'YES' }, { key: 'ACCOMMODATION_BENCHMARKS', value: JSON.stringify(BENCH) }],
+  // Locking is off until the owner's start days are set (handbook Part 356): this check is about the lock, so both start long ago.
+  settings: [{ key: 'SYSTEM_OPEN', value: 'YES' }, { key: 'ACCOMMODATION_BENCHMARKS', value: JSON.stringify(BENCH) },
+    { key: 'ACCOM_LOCK_FROM', value: '2026-01-05' }, { key: 'POINTS_LOCK_FROM', value: '2026-01-05' }],
   accommodation_payouts: [], points_payouts: [], points_call_weeks: [], bonus_weeks: [],
   teams: [T('KONGOWE', { gmo: 'GRACE GMO' })],
   roles: [{ role: 'ADMIN', tabs: [] }, { role: 'FINANCE DESK', tabs: ['accomrep'] }],

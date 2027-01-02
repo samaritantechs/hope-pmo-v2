@@ -162,7 +162,7 @@ await section('1 to 5', async () => {
   await page.waitForFunction(sel => !!document.getElementById('accomWatchCard') && document.querySelectorAll(sel).length > 0, dataRows);
   const w = await readWatch(page);
   check('1a. the admin is shown the supervising view of the week the leaders\' cards judge', w.head.indexOf('supervising \u00b7 week of ' + week + ' \u2192 ' + weekEnd) >= 0 && /Accommodation/.test(w.head) && !/usimamizi|Malazi|wiki ya/.test(w.head), w.head);
-  check('1b. the screen opens on what it is, and the admin\'s own line is said quietly under it', w.first === 'You supervise: here is every enrolled leader, for the last full week (the same one their own cards show), by the same figures as Finance\'s list. Tap a row to see the leader\'s card.'
+  check('1b. the screen opens on what it is, and the admin\'s own line is said quietly under it', w.first === 'You supervise: here is everyone enrolled, for the last full week (the same one their own cards show), by the same figures as Finance\'s list. Tap a row to see their card.'
     && w.own === 'Your role does not take part in weekly accommodation.', [w.first, w.own]);
   const met = WITHHELD ? 2 : 3, owed = WITHHELD ? '90,000' : '130,000', miss = WITHHELD ? 2 : 1;
   check('1c. the four counts: 5 enrolled, ' + met + ' met (TZS ' + owed + '), ' + miss + ' not met, 1 not measured',
@@ -170,7 +170,7 @@ await section('1 to 5', async () => {
     && new RegExp('^Did not meet it ' + miss + '( |$)', 'i').test(w.tiles[2]) && /^Not measured yet 1$/i.test(w.tiles[3]), w.tiles);
   check('1d. each role\'s benchmark with how many leaders it has, and the roles with none named in one line', w.bench.length === 2
     && w.bench[0] === 'GMO | 90% | \u2014 | 95% | 110% | 50,000 | 1' && w.bench[1] === 'MANAGER | 95% | \u2014 | 95% | 110% | 40,000 | 4'
-    && w.off === 'Not enrolled, no benchmark: OPM, RECOVERY OFFICER, CREDIT ANALYST, EXPECTED OFFICER, BIKE OFFICER', [w.bench, w.off]);
+    && w.off === 'Not enrolled, no benchmark: OPM, CREDIT ANALYST, RECOVERY OFFICER, EXPECTED OFFICER, BIKE OFFICER, PMO COLLECTION, LEGAL, FIELD OFFICER', [w.bench, w.off]);
   check('1e. the list is everybody enrolled, one row a leader', w.rows.length === 5 && LEADERS.every(n => w.rows.some(r => r[1] === n)), w.rows.map(r => r.slice(0, 2)));
   check('1f. the list of teams is the LAST column, and Early Col stands before Collection', w.heads.length === 10 && /^Teams$/i.test(w.heads[9]) && /^Paid$/i.test(w.heads[8]) && /^Early Col$/i.test(w.heads[3]) && /^Collection$/i.test(w.heads[4]) && !w.heads.some(h => / \/ /.test(h)), w.heads);   // one language at a time since Part 338: the page opens in English
   const gmo = w.rows.find(r => r[1] === 'GMO OF EAST');
@@ -188,7 +188,7 @@ await section('1 to 5', async () => {
     if (name === 'MANAGER THREE') {
       check('2a. a row opens that leader\'s card: named, the role, the week', /MANAGER THREE MANAGER \u00b7 week of /.test(text) && !/wiki ya/.test(text), text.slice(0, 200));
       check('2b. the card says the verdict and the figures against the role\'s targets', adminCards[name].verdict === 'Not met' && /^Sales 40\.0% target 95%$/i.test(adminCards[name].tiles[0] || '') && /^Early Col \u2014$/i.test(adminCards[name].tiles[1] || '') && /^Weekly amount TZS 40,000 if all three are met$/i.test(adminCards[name].tiles[4] || ''), adminCards[name]);
-      check('2c. whether Finance has paid is said, and nothing here pays', /Paid No This is the card this leader reads on their own Accommodation tab\. Paying is done on the Accommodation report\./.test(text) && !/Mark as paid|Imelipwa|Hapana|Hii ndiyo kadi/.test(text)
+      check('2c. whether Finance has paid is said, and nothing here pays', /Paid No This is the card this person reads on their own Accommodation tab\. Paying is done on the Accommodation report\./.test(text) && !/Mark as paid|Imelipwa|Hapana|Hii ndiyo kadi/.test(text)
         && (await page.evaluate(() => !document.getElementById('accomPayBtn'))), text.slice(-300));
       await shot(page, 'accom-supervise-2-drawer.png');
     }

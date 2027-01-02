@@ -396,6 +396,8 @@ USER.teams = null;
 // check only holds that wiring is a small share of the repaint it rides on.
 db = makeBook({ big: 5000 });
 page = await open();
+// A long list fills in by itself after the screen answers (handbook Part 373): waited for, then counted.
+await page.waitForFunction(() => document.querySelectorAll('#view table tbody tr').length >= 5000, null, { timeout: 30000 }).catch(() => {});
 const rowsOnScreen = await page.evaluate(() => document.querySelectorAll('#view table tbody tr').length);
 const cost = await page.evaluate(() => {
   const med = a => { const s = a.slice().sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
