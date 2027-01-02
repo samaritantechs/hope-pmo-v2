@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 // stand-in environment every other test file sets before importing.
 process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://test.invalid';
 process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'test-key';
-const { cachedAnswer, ANSWER_TTL_MS, answerSlot, noteAnswersChanged } = await import('../api/_lib/answer-cache.js');
+const { cachedAnswer, ANSWER_TTL_MS, answerSlot, noteAnswersChanged, uploadStamp, STAMP_READ_MS } = await import('../api/_lib/answer-cache.js');
 
 const NOW = Date.parse('2026-09-02T06:00:00Z');
 const ADMIN = { teams: null };
@@ -111,3 +111,75 @@ test('answerSlot: only what is already in hand is taken, nothing is started, and
   assert.equal(ran, 1, 'the figure from before the write did not come back');
 });
 
+
+/* ---------------------------------------------------------------- an answer kept until the next upload (handbook Part 375) */
+const keep = (stamp, ms = 300000) => ({ stamp, keepFor: v => (v === 'failed' ? 0 : ms) });
+
+test('kept until the next upload: the same stamp answers again without asking, a new stamp asks afresh', async () => {
+  const db = {};
+  let runs = 0;
+  const compute = async () => { runs += 1; return 'reading ' + runs; };
+  assert.equal(await cachedAnswer(db, 'recStanding|x', ADMIN, NOW, compute, keep('u1')), 'reading 1');
+  assert.equal(await cachedAnswer(db, 'recStanding|x', ADMIN, NOW + 4 * 60000, compute, keep('u1')), 'reading 1', 'kept past the one minute');
+  assert.equal(await cachedAnswer(db, 'recStanding|x', ADMIN, NOW + 4 * 60000 + 1, compute, keep('u2')), 'reading 2', 'an upload stamps anew');
+  assert.equal(await cachedAnswer(db, 'recStanding|x', ADMIN, NOW + 10 * 60000, compute, keep('u2')), 'reading 3', 'and never longer than the time it was kept for');
+});
+
+test('a failed reading is not kept, and an older reading never writes over a newer upload\'s', async () => {
+  const db = {};
+  let runs = 0;
+  assert.equal(await cachedAnswer(db, 'edr', ADMIN, NOW, async () => { runs += 1; return 'failed'; }, keep('u1')), 'failed');
+  assert.equal(await cachedAnswer(db, 'edr', ADMIN, NOW + 1, async () => { runs += 1; return 'fine'; }, keep('u1')), 'fine');
+  assert.equal(runs, 2);
+  let releaseOld;
+  const old = cachedAnswer(db, 'rs', ADMIN, NOW, () => new Promise(r => { releaseOld = r; }), keep('u1'));
+  assert.equal(await cachedAnswer(db, 'rs', ADMIN, NOW + 1, async () => 'newer', keep('u2')), 'newer');
+  releaseOld('older');
+  assert.equal(await old, 'older');
+  assert.equal(await cachedAnswer(db, 'rs', ADMIN, NOW + 2, async () => 'never', keep('u2')), 'newer');
+});
+
+test('the upload stamp is read once in a while, and a write in this process reads it afresh', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: NOW });
+  let reads = 0, value = '100';
+  const db = { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => { reads += 1; return { data: { value }, error: null }; } }) }) }) };
+  assert.equal(await uploadStamp(db), '100');
+  value = '200';
+  t.mock.timers.tick(STAMP_READ_MS - 1);
+  assert.equal(await uploadStamp(db), '100'); assert.equal(reads, 1);
+  t.mock.timers.tick(2);
+  assert.equal(await uploadStamp(db), '200'); assert.equal(reads, 2);
+  value = '300';
+  noteAnswersChanged(db);
+  assert.equal(await uploadStamp(db), '300');
+  const broken = { from: () => { throw new Error('away'); } };
+  assert.equal(await uploadStamp(broken), null, 'an unreadable stamp keeps the one-minute rule');
+});
+
+test('work done behind a response leaves nothing to wait on: only its finished answer is handed over', async () => {
+  const db = {};
+  let release;
+  const behind = cachedAnswer(db, 'edr', ADMIN, NOW, () => new Promise(r => { release = r; }), { ...keep('u1'), alone: true });
+  assert.equal(await cachedAnswer(db, 'edr', ADMIN, NOW + 1, async () => 'its own', keep('u1')), 'its own', 'a request never waits on it');
+  release('behind');
+  assert.equal(await behind, 'behind');
+  assert.equal(await cachedAnswer(db, 'edr', ADMIN, NOW + 2, async () => 'never', keep('u1')), 'its own', 'and it never writes over a newer answer');
+  assert.equal(await cachedAnswer(db, 'rs', ADMIN, NOW, async () => 'behind', { ...keep('u1'), alone: true }), 'behind');
+  assert.equal(await cachedAnswer(db, 'rs', ADMIN, NOW + 1, async () => 'never', keep('u1')), 'behind', 'its finished answer is used');
+});
+
+test('a kept reading left in flight past a request\'s life is not waited on', async () => {
+  const db = {};
+  cachedAnswer(db, 'edr', ADMIN, NOW, () => new Promise(() => {}), keep('u1'));
+  assert.equal(await cachedAnswer(db, 'edr', ADMIN, NOW + 61000, async () => 'asked again', keep('u1')), 'asked again');
+});
+
+test('with no stamp to go by, an answer is kept for a minute at most, and one that keepFor says not to keep is asked again', async () => {
+  const db = {};
+  let runs = 0;
+  const ask = (at, value) => cachedAnswer(db, 'edr', ADMIN, at, async () => { runs += 1; return value; }, keep(null));
+  await ask(NOW, 'failed'); await ask(NOW + 1, 'fine'); await ask(NOW + ANSWER_TTL_MS - 1, 'never');
+  assert.equal(runs, 2, 'the failure was not kept; the answer is, for its minute');
+  await ask(NOW + ANSWER_TTL_MS + 2, 'again');
+  assert.equal(runs, 3, 'and not for the five minutes a stamp would give it');
+});

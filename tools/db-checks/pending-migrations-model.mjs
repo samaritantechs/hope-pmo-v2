@@ -55,6 +55,7 @@ export const FILES = [
   { n: '138', file: 'RUN-ME-138-bonus-week-lock.sql', makes: ['table bonus_weeks'] },
   { n: '139', file: 'RUN-ME-139-own-ladders.sql', makes: ['table settings_before_139'] },
   { n: '140', file: 'RUN-ME-140-one-persons-two-phones-count-once.sql', makes: ['function call_report_rollup_people'] },
+  { n: '142', file: 'RUN-ME-142-call-board-faster.sql', makes: ['function call_board_rollup_142'] },
 ];
 
 /** Every object named above, in file order. */

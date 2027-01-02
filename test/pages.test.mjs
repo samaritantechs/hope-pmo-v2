@@ -3193,7 +3193,7 @@ test('hopeadmin: granted like accom\'s own tab -- admin from the start, a role w
   const pc = readFileSync(join(PUBLIC, '..', 'api', '_lib', 'portal-core.js'), 'utf8');
   // Part 227 (14 Dec) added the four FO Feedbacks functions right before hopeAdminList's own line in the FN map, pushing everything
   // after them further along it -- the slice is widened rather than narrowed, so the NEXT such insertion does not have to repeat this.
-  const fnMap = pc.slice(pc.indexOf('const FN = {'), pc.indexOf('const FN = {') + 2400);
+  const fnMap = pc.slice(pc.indexOf('const FN = {'), pc.indexOf('const FN = {') + 2600);   // 2 Jan (Part 375): the dashboard line grew by its upload-stamp option
   for (const fn of ['hopeAdminList', 'hopeAdminLetterGet', 'hopeAdminUploadLetter', 'hopeAdminConfirmTraining']) {
     assert.ok(new RegExp('\\b' + fn + '\\b').test(fnMap), fn + ' is not in the FN dispatch map');
   }
