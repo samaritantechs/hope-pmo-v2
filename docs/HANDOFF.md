@@ -21588,3 +21588,25 @@ Since Part 344 the button read the language the screen was in (SW on a Swahili s
 **5. Known edge.** A leader who ALSO signs in on another phone with a team code and a staff ID is two lines (the leader one by name, the officer one by staff ID): the Presentation would show them as one when the names match exactly. Nothing shows this has happened.
 
 **6. Checked.** `npm test`; `test/call-two-phones.test.mjs` replays a leader and an officer on two phones through the real doors (with and without the function, the row road, a viewer whose other phone stands on another team, two different people, a lost phone); `tools/db-checks/two-phones-one-count.mjs` on a scratch PostgreSQL (no second phone counts what the old function counts; a mapped book equals `callRollupRows` under the same mapping, 30 random books; the file run twice; its grants; a deliberate break caught); `tools/paste-checks/typed-paste.mjs` (the SQL file is written without dollar quoting so that the editor cannot break it). The helper is taught (card `calls-two-phones`, ready answer `two-phones`). Not tried on the live sites (no access code here). Server only: no `BUILD` or `CALL_BUILD` change.
+
+## Part 372 -- the phone app was heavy in three places (2 Jan 2027)
+
+**1. The order.** "then the app is heavy i dont knpw wether its postgress or anything else please checkup throuout". This Part is the phone. The portal and the database are looked at next; `db/RUN-ME-141` (read only) asks the database itself.
+
+**2. What was found, on the code as it was.**
+- Every sync (every five minutes on screen, and every return to the app) sent the WHOLE week's calls again. The server ignores the ones it holds (`ignoreDuplicates`), so it was phone data, battery and server work for nothing, and it grew all week.
+- Every return to the app sent TWO sync requests (`versionPing_` was asked from two `visibilitychange` listeners).
+- A long customer list was drawn all at once. Measured on a processor slowed six times, made-up customers (a tab tap: draw / the first search letter): 300 rows 0.32 s / 0.35 s, 1,500 rows 1.6 s / 1.6 s, 4,000 rows 3.8 s / 4.3 s.
+- A fault found on the way, on the live code too: the list scrolls inside `#body`, not the window, so the place kept for the officer was `window.scrollY` = 0, and a page Android had put to sleep during a call came back at the first customer.
+
+**3. What changed (`public/call.html`, `CALL_BUILD 2027-01-02-b`).**
+- `syncSinceMs_`: the whole week goes on the first successful sync of each day (per sign-in, `hcSyncDay_v1`); after that, calls from two hours before midnight. When there are none, the newest call of the week still goes, so `last_sync` (Officer locations, the seven-day count) keeps moving. A refused or failed sync leaves the day unmarked, so the week goes again. `starsAtSync_` reads today's calls, which are always in it (Part 319).
+- One sync request at a return, not two.
+- The list draws 60 rows at once and the rest 120 at a time after the screen has painted; one click listener on the list; the same list drawn again goes back to the officer's row (drawing down to it first); another tab or search starts at the top.
+- The place kept is the list's own (`listTop_`, `listTo_`).
+
+**4. After, same machine and rows:** 300: 0.15 s / 0.15 s; 1,500: 0.19 s / 0.14 s; 4,000: 0.28 s / 0.16 s. From a fresh start to the list, 4,000 rows: 6.8 s to 1.1 s.
+
+**5. What it costs.** Nothing new on the server: the same number of sync requests (one fewer at each return), far fewer call rows in each after the first of the day, no read added, no SQL, nothing on `/api/upload`. A call of an earlier day that reaches the phone's log after today's first sync would wait for tomorrow's first sync.
+
+**6. Checked.** `npm test`; `test/call-sync-since.test.mjs` (the page's own functions with a made-up clock); `test/week-turn.test.mjs` (the return now asks once); `tools/browser-checks/call-long-list.mjs` (1,500 made-up customers: a late row opens, the place holds through redraws and a restart; three of its checks fail on the page as it was); the other kept browser checks that open the phone page. Two of those were already failing on the live code (a word renamed and the 29 Dec add-only comments) and are brought up to date. The helper's card `calls-sync-call-log` says what a sync sends now. Not tried on a real phone.
