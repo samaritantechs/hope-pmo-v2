@@ -139,6 +139,7 @@ await section('1. the list', async () => {
   ctx = await browser.newContext({ viewport: { width: 1366, height: 800 } });
   page = await pageOf(ctx, 'laptop');
   await signInTo(page, 'advstaff', '#mainCard tbody tr, #view tbody tr');
+  await page.evaluate(() => tableFinish_());   // a long list draws its rest as the reader nears it: ask for all of it
   await page.waitForFunction(() => document.querySelectorAll('#view tbody tr').length > 1000);
   const s = await listOf(page);
   check('1a. the registration-date column reads Start date, and only that', s.heads.indexOf('Start date') > -1 && !s.heads.some(h => /Tarehe ya kuanza/i.test(h)), JSON.stringify(s.heads));
@@ -161,6 +162,7 @@ await section('4. a phone\'s width', async () => {
   const c2 = await browser.newContext({ viewport: { width: 390, height: 800 } });
   const p2 = await pageOf(c2, 'phone');
   await signInTo(p2, 'advstaff', '#view tbody tr');
+  await p2.evaluate(() => tableFinish_());
   await p2.waitForFunction(() => document.querySelectorAll('#view tbody tr').length > 1000);
   const s = await listOf(p2);
   check('4b. at a phone\'s width the S/N is still whole on every row', s.broken === 0 && s.snHeadLines === 1, s.broken + ' broken, header lines ' + s.snHeadLines);
