@@ -340,7 +340,8 @@ test('the phone\'s customer sheet has no camera button, no picture list and no c
     assert.ok(!code.includes(gone), 'public/call.html still has ' + gone);
   }
   assert.ok(!/\.fpRow|\.fpBtn|\.fpItem/.test(CALL), 'nor their styles');
-  assert.match(CALL, /var CALL_BUILD = '2026-12-(2\d|3\d)-[a-z]';/, 'CALL_BUILD was bumped, so that every handset fetches the page without the buttons');
+  // "moved" is a date at or after the change, whatever year it is: a pattern of December stamps alone went red on the first change of January
+  assert.ok(((/var CALL_BUILD = '(\d{4}-\d{2}-\d{2})-[a-z]';/.exec(CALL) || [])[1] || '') >= '2026-12-20', 'CALL_BUILD was bumped, so that every handset fetches the page without the buttons');
 });
 
 test('the camera module is the camera alone: it sends nothing, names no call function, and hands the shot to whoever asked', () => {
@@ -593,7 +594,7 @@ test('the retirement form says, for a follow-up imprest, that its pictures close
   assert.match(MOD, /function imprestDecideDrawer_\(r\)\{\n  IMP_FU_BACK_ = function\(\)\{ imprestDecideDrawer_\(r\); \};/);
   assert.match(MOD, /IMP_FU_BACK_ = function\(\)\{ imprestConfirmDrawer_\(id\); \};/);
   assert.match(MOD, /class="btn sm ghost imp-fu-open" onclick="imprestFollowupShow_\(/);
-  assert.match(APP, /var BUILD = '2026-12-(2\d|3\d)-[a-z]';/, 'BUILD was bumped: the loader fetches the modules by it');
+  assert.ok(((/var BUILD = '(\d{4}-\d{2}-\d{2})-[a-z]';/.exec(APP) || [])[1] || '') >= '2026-12-20', 'BUILD was bumped: the loader fetches the modules by it');
 });
 
 test('the picture box (RUN): the two camera buttons are locked while a picture is on its way, and free again after the answer, saved or refused', async () => {

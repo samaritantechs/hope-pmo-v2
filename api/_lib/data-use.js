@@ -10,7 +10,7 @@
 
    WITHOUT A READING it is the page asking whether to ask the person at all: no table yet (the file not run) or a lost phone, and nobody is asked for anything. It also says WHY it has nothing to
    send (`state`: 'wait' not allowed yet, 'old' an app before version 21, 'cannot' a phone nothing can be read from), and that is kept as the person's row until a reading replaces it, so that the Bundle Reports can list the phones still
-   waiting (the owner, 24 Dec 2026: "no single data, isnt it a case of permission issue"). */
+   waiting (the owner, 24 Dec 2026: "no single data, isnt it a case of permission issue"). An old app is answered `update`: the page then tells the person to update first. */
 import { userByDevice } from './call-core.js';
 import { cleanUsage, monthStartIso, PHONE_WHY } from './bundle.js';
 import { teamsZoned } from './zone.js';
@@ -39,7 +39,9 @@ export async function dataUse(db, { dev, reading, state } = {}, nowMs = Date.now
       const not = await keep_(db, cu, { state }, nowMs);
       if (not) return not;
     }
-    return { want: state === 'wait' };
+    /* AN APP THAT IS TOO OLD (before version 21) HAS NOTHING TO ALLOW: Android shows it no "Allow restricted settings" to find. The person is told to update first, and is asked to allow only after that
+         (the owner, 2 Jan 2027: "an unupdated app should 1st be recommended to update before that"). */
+    return state === 'old' ? { want: false, update: true } : { want: state === 'wait' };
   }
   const clean = cleanUsage(reading, nowMs);                                  // the one reading rule (bundle.js): this month, fresh, the biggest apps
   if (!clean.ok) return { stored: false };
