@@ -21645,3 +21645,28 @@ Sorting and filtering the rows take tens of milliseconds. The time is the browse
 **6. Checked.** `npm test`; `tools/browser-checks/portal-long-list.mjs` (1,500 made-up customers: the first 300 and the totals at once, every row once and in order, a late row opens and ticks, Excel and JPG whole, the place held through a sort and a quiet redraw, a search draws the whole list once; on the page as it was, its first-300 check and three others fail); every kept browser check that opens the portal. Eight older checks failed the same way on the live code: they still expected words and set-ups that later orders had moved on, and were brought up to date. One legal check now waits for the list to fill in before it counts. Not tried on a real computer of the company's.
 
 **7. Seen on the way, not changed.** The tips answer that arrives a few seconds after sign-in redraws the screen (`tipsStart`), so on a screen that carries a list a box goes back to its saved value and what was typed and not yet saved is lost. It is older than this change (the live code does the same when the answer lands there; the faster drawing only moved the moment in one check). It needs one guard if the owner wants it gone.
+
+## Part 374 -- the rest of a long list froze the screen just after it appeared (2 Jan 2027)
+
+**1. The order.** The same: "then the app is heavy i dont knpw wether its postgress or anything else please checkup throuout".
+
+**2. What was found, on the page Part 373 shipped.** The rest of a long list was added 0.7 s after the list appeared, in one go, and the screen answered nothing while it was: about 4 s at 3,000 rows and 19 s at 12,000 (a browser slowed four times), after every opening, every sort and every search with many matches. Part 373's column "every row there" measured the rows arriving in the page, not the screen answering again, so it looked far better than it was.
+
+**3. Tried and dropped.** Fixed column widths and the rest in batches of 500: each batch still lays the whole table out, over a minute in all at 12,000 rows.
+
+**4. What changed (`public/app.html`, `BUILD 2027-01-02-b`).**
+- The rest of a long list waits until the reader nears the end of what is drawn (`tableNear_`, on a scroll or a resize): first up to 1,500 rows (`TBL_STEP`), and past those the whole list. Each step is one drawing above the repeated header and total rows (`tblUpTo_`).
+- A redraw while the reader is far down (a sort, a filter, a quiet refresh) draws only what the place needs: to 1,500, and the whole only if that is still short.
+- Printing, the JPG and the browser's Find (Ctrl+F or Cmd+F) draw the whole list first (`tableFinish_`). Excel, CSV, search and the totals read the rows, not the screen.
+
+**5. After, same machine and rows:**
+
+| rows | first shown | near the end of 300 | then near the end of 1,500 | a re-sort | a search letter |
+|---|---|---|---|---|---|
+| 500 | 0.8 s | 0.6 s (all) | | 0.6 s | 0.5 s |
+| 3,000 | 0.7 s | 2.5 s | 3.3 s | 0.6 s | 0.6 s |
+| 12,000 | 0.8 s | 2.5 s | 20 s | 0.6 s | 0.6 s |
+
+**6. What it costs, and what it does not do.** Someone who scrolls far down a very long list still pays for the drawing, once for each step, when they get there. Search, sort and Excel remain the quick way to a row. The browser menu's "Find" (not the keys) finds only what is drawn. Nothing on the server and no read added. No helper card: nothing a person reads or does has changed.
+
+**7. Checked.** `npm test`; `tools/browser-checks/portal-long-list.mjs` (2,000 made-up customers: nothing more is drawn at the top; nearing the end draws to 1,500, then the whole; a late row opens and ticks; Excel whole; JPG, printing and Ctrl+F draw all; a sort and a quiet redraw keep the place; a search shows only what matches); every kept browser check that opens the portal. One legal check now asks for the whole list before it counts. Not tried on a real computer of the company's.
