@@ -338,20 +338,19 @@ await page.unroute('**/api/portal');
 await page.evaluate(() => { VC.store = {}; go('settings'); });
 await page.waitForTimeout(600);
 const boxes = await page.evaluate(() => Array.from(document.querySelectorAll('.clType')).map(c => c.value));
-check('every report that grows can be cleaned, not just five', boxes.length === 11, boxes.join(','));
-for (const k of ['expected','defaulters','received','abnormal','calls','loans','comments','complaints','restructures','demand_notices','followup'])
+check('every report that grows can be cleaned, not just five', boxes.length === 10 && !boxes.includes('comments'), boxes.join(','));   // the comments log is never cleaned: comments are add-only
+for (const k of ['expected','defaulters','received','abnormal','calls','loans','complaints','restructures','demand_notices','followup'])
   check('  ...including ' + k, boxes.includes(k));
-// The follow-up list is the one line here that takes a customer's whole comment history with
-// it, and a cascade nobody was warned about is the worst kind of surprise in this system.
-check('and the one that takes comments with it says so on the box',
+// The follow-up list never takes a customer who has a comment, and the box says so.
+check('and the follow-up list says on the box that customers with a comment stay',
   await page.evaluate(() => {
     const l = Array.from(document.querySelectorAll('.clType')).find(c => c.value === 'followup');
-    return l && /removes their comments too/.test(l.parentElement.textContent);
+    return l && /customers with a comment stay/.test(l.parentElement.textContent);
   }));
-check('the four people also type into say so on the box itself',
+check('the three people also type into say so on the box itself',
   await page.evaluate(() => {
     const lbls = Array.from(document.querySelectorAll('.clType')).map(c => c.parentElement.textContent);
-    return lbls.filter(t => /uploaded only/.test(t)).length === 4;
+    return lbls.filter(t => /uploaded only/.test(t)).length === 3;
   }));
 
 await page.evaluate(() => document.getElementById('clAll').click());
@@ -366,7 +365,7 @@ lastPurge = null;
 await page.evaluate(() => { document.getElementById('clAll').click(); document.getElementById('clCheck').click(); });
 await page.waitForTimeout(400);
 check('"Check first" asks for a dry run, and for every type',
-  lastPurge && lastPurge.dryRun === true && (lastPurge.types || []).length === 11, JSON.stringify(lastPurge));
+  lastPurge && lastPurge.dryRun === true && (lastPurge.types || []).length === 10, JSON.stringify(lastPurge));
 const dryOut = await page.evaluate(() => document.getElementById('clOut').textContent);
 check('and it says how many typed rows are being left alone',
   /3/.test(dryOut) && /left alone|imeachwa/.test(dryOut), dryOut.slice(0, 120));

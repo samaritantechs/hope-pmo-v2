@@ -289,6 +289,8 @@ await section('5', async () => {
   const { page } = A;
   await page.waitForSelector('#accomBenchRole');
   await page.selectOption('#accomBenchRole', 'MANAGER'); await settle(page, 200);
+  // The tips answer redraws the screen a few seconds after sign-in: waited for, so it cannot land while a figure is being typed.
+  await page.waitForFunction(() => !!S.tips); await settle(page, 200);
   const saved = await page.inputValue('#accomBenchAmount');
   await page.fill('#accomBenchAmount', '47000');
   const before = A.asked.length;
