@@ -793,7 +793,7 @@ test('THE SIGN-OUT ITSELF, at the start of the page and anywhere else: everybody
 });
 
 test('HOPE CALLS, LOOKED AT AGAIN AFTER THE WEEK HAS TURNED: nothing else is asked until the week is answered (the handset used to be signed out before anything else ran)', () => {
-  // the page's own second "looked at again" listener: the version ping and the bell's count
+  // the page's own second "looked at again" listener: the bell's count (the version question is the sync listener's, handbook Part 372)
   const from = CALL.indexOf("  document.addEventListener('visibilitychange', function(){\n    // Going dark is the last moment"), to = CALL.indexOf('  claudianLater_();', from);
   assert.ok(from > 0 && to > from, 'the listener is where it was');
   const look = ({ week, hidden = false, boot = true }) => {
@@ -804,7 +804,7 @@ test('HOPE CALLS, LOOKED AT AGAIN AFTER THE WEEK HAS TURNED: nothing else is ask
     return p.count;
   };
   let c = look({ week: THIS_WEEK });
-  assert.deepEqual([c.pings, c.bells, c.saved], [1, 1, 0], 'the same week: the cheap question and the bell, as before');
+  assert.deepEqual([c.pings, c.bells, c.saved], [0, 1, 0], 'the same week: the bell; the cheap question is the sync listener\'s, which asks it itself');
   c = look({ week: LAST_WEEK });
   assert.deepEqual([c.pings, c.bells, c.saved], [0, 0, 0], 'the week has turned: nothing is asked here; the listener before this one is asking whether the handset stays');
   c = look({ week: null });

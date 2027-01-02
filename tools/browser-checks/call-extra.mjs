@@ -248,12 +248,12 @@ function noisePng(w, h) {
   await page.click('#hxSave');
   const t3 = await waitToast(page, /Saved\./);
   await page.waitForTimeout(250);
-  const saved = await page.evaluate(() => ({ checked: [...document.querySelectorAll('#hxBody input.hxcb:checked')].map(b => Number(b.getAttribute('data-n'))), comment: document.getElementById('hxComment').value,
+  const saved = await page.evaluate(() => ({ checked: [...document.querySelectorAll('#hxBody input.hxcb:checked')].map(b => Number(b.getAttribute('data-n'))), comment: (document.getElementById('hxSaid') || {}).textContent, box: (document.getElementById('hxComment') || {}).value,
     dirtyHidden: document.getElementById('hxDirty').classList.contains('hide'), by: document.getElementById('hxBody').innerText.replace(/\s+/g, ' ').match(/Marked by [^\n]*/) }));
   const sent = since(m3, /^api_callExtraSave/);
-  check('3 Save sent the ticks and the comment, once', sent.length === 1 && JSON.stringify(sent[0].args[0].reasons) === '[1,3]' && sent[0].args[0].comment === 'Amefariki; mke wake ameleta cheti.' && sent[0].args[0].ref === '501', JSON.stringify(sent));
+  check('3 Save sent the ticks and the comment, once', sent.length === 1 && JSON.stringify(sent[0].args[0].reasons) === '[1,3]' && sent[0].args[0].add === 'Amefariki; mke wake ameleta cheti.' && sent[0].args[0].ref === '501', JSON.stringify(sent));
   check('3 the toast says Imehifadhiwa and the card is drawn again from the answer: the same ticks, the comment, nothing unsaved, who marked it', /^\s*Saved\./.test(t3) && JSON.stringify(saved.checked) === '[1,3]'
-    && saved.comment === 'Amefariki; mke wake ameleta cheti.' && saved.dirtyHidden && saved.by && /JUMA ISSA/.test(saved.by[0]), JSON.stringify([t3, saved]));
+    && String(saved.comment).includes('Amefariki; mke wake ameleta cheti.') && saved.box === '' && saved.dirtyHidden && saved.by && /JUMA ISSA/.test(saved.by[0]), JSON.stringify([t3, saved]));
   const row = db._dump('writeoff_cases').find(c => c.ref === '501');
   check('3 the database holds it, marked by the officer, with the customer as the deck has them', row && JSON.stringify(row.reasons) === '[1,3]' && row.marked_by === 'JUMA ISSA' && row.team === 'KONGOWE' && row.full_name === 'MTEJA 501', JSON.stringify(row));
   check('3 the save is on the audit record under the officer\'s name and the app\'s marker', await (async () => { await page.waitForTimeout(100); const a = db._dump('audit_log').find(x => x.action === 'extraSave'); return !!a && a.actor_name === 'JUMA ISSA' && a.actor_code === 'HOPE CALLS' && a.ref === '501'; })());
@@ -341,7 +341,7 @@ function noisePng(w, h) {
   await sheet(page, '502');
   await filled(page);
   const own = await page.evaluate(() => ({ ref: document.getElementById('hxBox').getAttribute('data-ref'), checked: [...document.querySelectorAll('#hxBody input.hxcb:checked')].map(b => Number(b.getAttribute('data-n'))),
-    comment: document.getElementById('hxComment').value }));
+    comment: (document.getElementById('hxSaid') || {}).textContent }));
   check('8 another customer\'s sheet shows that customer\'s own checklist by itself (the one with a case but a recent chronic date wears the 18 too)', own.ref === '502' && JSON.stringify(own.checked) === '[3]'
     && own.comment === 'Ana barua ya mahakama.' && since(m8, /^api_callExtra/).map(r => r.fn).join() === 'api_callExtraCase', JSON.stringify(own));
   check('8 the module is not fetched a second time for the second customer', files.length === 1, JSON.stringify(files));
@@ -392,9 +392,9 @@ function noisePng(w, h) {
   await sheet(page, '504');
   await filled(page);
   const locked = await page.evaluate(() => ({ boxes: document.querySelectorAll('#hxBody input.hxcb').length, off: document.querySelectorAll('#hxBody input.hxcb:disabled').length,
-    ticked: [...document.querySelectorAll('#hxBody input.hxcb:checked')].map(b => Number(b.getAttribute('data-n'))), commentOff: document.getElementById('hxComment').disabled, save: !!document.getElementById('hxSave'),
+    ticked: [...document.querySelectorAll('#hxBody input.hxcb:checked')].map(b => Number(b.getAttribute('data-n'))), noNewComment: !document.getElementById('hxComment'), save: !!document.getElementById('hxSave'),
     add: !!document.getElementById('hxAdd'), drop: document.querySelectorAll('[data-hx-drop]').length, open: document.querySelectorAll('[data-hx-open]').length, note: (document.querySelector('.hxlock') || {}).textContent }));
-  check('7 a locked checklist: every box and the comment are off, its tick is still shown', locked.boxes === 7 && locked.off === 7 && JSON.stringify(locked.ticked) === '[1]' && locked.commentOff, JSON.stringify(locked));
+  check('7 a locked checklist: every box is off, its tick is still shown, and there is no box to add a comment', locked.boxes === 7 && locked.off === 7 && JSON.stringify(locked.ticked) === '[1]' && locked.noNewComment, JSON.stringify(locked));
   check('7 no Save, no way to add a paper, no way to take one off; the paper can be opened', !locked.save && !locked.add && locked.drop === 0 && locked.open === 1, JSON.stringify(locked));
   check('7 the words say to keep following the customer up, and say nothing of why', /keep following the customer up as usual/.test(locked.note || '') && !/siri ya bodi|THE ADMIN/.test(await sheetText(page)), locked.note);
   await words(page, 'a locked checklist');

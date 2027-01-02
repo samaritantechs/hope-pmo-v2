@@ -13,8 +13,8 @@ it falls behind the code.
 **If you are a new chat: this is where the last one stopped. Read all of it, do section 1, and
 carry on. Do not ask the owner to repeat anything that is written here.**
 
-**As of 2 January 2027** — portal `BUILD 2026-12-29-q` · call app `CALL_BUILD 2027-01-02-a` ·
-Android app `versionCode 21` · handbook `docs/HANDOFF.md` up to **Part 371**.
+**As of 2 January 2027** — portal `BUILD 2026-12-29-q` · call app `CALL_BUILD 2027-01-02-b` ·
+Android app `versionCode 21` · handbook `docs/HANDOFF.md` up to **Part 372**.
 
 ---
 
@@ -299,6 +299,7 @@ what was asked, first and directly; say a risk once, briefly; then do it.
 | 2 Jan 2027 | "multiple login in different device shouldnt logout another user if they used another no to login" · "and if one does so like a recovery officer - the no of portifolio calls at presentation will combine? (i want so)" | **ALREADY SO, AND A TEST HOLDS IT (#1104, handbook Part 370, ledger A252, A254): a HOPE Calls sign-in is the phone NUMBER, so a second phone with another number signs nobody out, and on the Presentation one person's two phones are ONE line** (dials and talk added, a customer spoken to from both counted once a day). What does release a sign-in, and is not changed: the same number on another phone, another person on the same phone, the Friday sign-out, a changed team code or a switched-off person. **Not the same elsewhere then; asked, and the owner said combine them there too (the row below, #1105).** A chat that changes how a line is keyed keeps the Presentation's one line for one name. |
 | 2 Jan 2027 | "and some not yet updated apps cant find the 3 dots to allow restricted access - so an unupdated app should 1st be recommended to update before that" | **BUILT (#1104, handbook Part 370, ledger A253): an app older than version 21 is told to UPDATE FIRST, and is asked to allow auto updates only after that.** Such an app has nothing to switch on, so Android shows it no three dots to find, and the phone told the person nothing at all. Now the page shows "Update the app first, then allow auto updates ..." with a button to the new app, and the helper says the same. **A chat that tells a person to allow anything says update first when the app is old.** |
 | 2 Jan 2027 | "yes combine them in ripoti and call reports too" (the answer to: do Ripoti and Call Reports add up one person's two phones as the Presentation does?) | **BUILT (#1105, handbook Part 371, ledger A255): one person's two phones are ONE line on HOPE Calls' Ripoti and the portal's Call Reports too** (an officer by staff ID, a leader by the access code's name; dials and talk added), and a customer spoken to from both phones counts once a day once `db/RUN-ME-140` is run (until then: one line, counted twice). **A chat that changes how a report keys a line keeps one definition (`linesOf_`) and one line for one person, on the Presentation, Ripoti and Call Reports alike.** |
+| 2 Jan 2027 | "then the app is heavy i dont knpw wether its postgress or anything else please checkup throuout" | **BUILT for the phone (#1106, handbook Part 372, ledger A256): the week's calls are sent once a day instead of at every sync, a return to the app asks once instead of twice, a long customer list is drawn in pieces, and the officer's place in it survives a call. THE PORTAL AND THE DATABASE ARE STILL TO CHECK** (`db/RUN-ME-141`, read only, is the owner's to run). **A chat that changes the sync keeps today's calls in every sync and the week in the day's first; a chat that changes a list on the phone keeps it drawn in pieces and the place read from `#body`.** |
 
 ## 3. What a chat can and cannot reach
 
@@ -325,6 +326,7 @@ what was asked, first and directly; say a risk once, briefly; then do it.
 
 Newest first. `#` numbers are pull requests on `samaritantechs/hope-pmo-v2`.
 
+- **#1106 — The phone app was heavy in three places (2 Jan 2027; handbook Part 372; ledger A256; `public/call.html` (`syncSinceMs_`, the list drawn in pieces, `listTop_`/`listTo_`), the helper's card `calls-sync-call-log`, `db/RUN-ME-141` (read only), `test/call-sync-since.test.mjs`, `tools/browser-checks/call-long-list.mjs`; `CALL_BUILD 2027-01-02-b`; no server change, no `BUILD` change).** The portal and the database are still to be checked.
 - **#1105 — One person's two phones are one line on Ripoti and Call Reports too (2 Jan 2027; handbook Part 371; ledger A255; `api/_lib/call-core.js` (`linesOf_`, `reportRollup_`, `reportCore`), `db/RUN-ME-140` (the owner's to run), the helper's card and ready answer, `test/call-two-phones.test.mjs`, `tools/db-checks/two-phones-one-count.mjs`; server only, no `BUILD` or `CALL_BUILD` change; nothing on `/api/upload`; the report asks the same reads).** Without the SQL file the line is still one and a customer rung from both phones counts twice.
 - **#1104 — An old app is told to update first; one person's two phones stay signed in and the Presentation adds them up (2 Jan 2027; handbook Part 370; ledger A252 to A254; `public/call.html` (`duOld_`), `api/_lib/data-use.js`, the helper's cards, ready answers and keys, `test/call-two-phones.test.mjs`, `test/data-use.test.mjs`, `tools/browser-checks/call-auto-updates.mjs`; a December-only stamp check in `test/imprest-followup-photos.test.mjs` now takes January; `CALL_BUILD 2027-01-02-a`; no SQL; nothing on `/api/upload` or `/api/call`).**
 - **31 Dec: two New Year 2027 posters (Hope and Hoop), 1080 x 1080 JPG, sent in the chat (ledger A250).** Nothing in the system changed and the files are not in the repository. Redone the same night at the owner's word, "Color codes must all be white and blues bro!" (ledger A251): Hope first, then Hoop with its real logo, which is `brand/hoop-logo.png` in Hoop's own repository (navy `#2E2B7A`, sky `#35A8E1`).
@@ -3010,6 +3012,8 @@ the old one (never delete: the history stays) and tells the owner.
 - **The helper's card is measured before a word is added to it** (28 Dec, Part 340). The language card rides as the third card of an answer only at 340 characters or under. Naming the converted screens took it to 375; two older sentences were shortened to make room and no fact was dropped. The ready answers have 420 each.
 
 ## 8. Waiting on someone
+
+- **The owner: run `db/RUN-ME-141-what-makes-it-heavy-read-only.sql` and send back the table (2 Jan 2027; #1106, Part 372). Pasted in full in the chat; one paste in a new tab. It changes nothing.** It shows what the database spends its time on, the biggest tables, how often it reads from memory, the connections and this week's calls.
 
 - **The owner: run `db/RUN-ME-140-one-persons-two-phones-count-once.sql` (2 Jan 2027; #1105, Part 371). Pasted in full in the chat; one paste in a new tab.** Until then one person's two phones are already one line on Ripoti and Call Reports, but a customer rung from both phones counts twice. The answer it prints should read *yes* and says how many leaders and officers hold two sign-ins. A leader who also signs in with a team code and a staff ID on another phone stays two lines (Part 371, section 5).
 

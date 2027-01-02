@@ -1907,9 +1907,8 @@ function bikeStripLoad_(force){
 // Exp.Def is the recycling rotation's own list and is already scoped to the signed-in leader
 // by the server, so it must NOT be re-filtered here by customer status the way def/exp/chr are.
 
-/** Monday 00:00 of the current week, local device time. Re-sent every sync (dedup is by
-    deterministic id against what's already in the sheet -- see callSyncCore_ server-side), so
-    there's no fragile "since last watermark" cutoff that can silently drop calls. */
+/** Monday 00:00 of the current week, local device time. The whole week is still re-sent, once a day (syncSinceMs_ below; dedup is by deterministic id
+    server-side), so there's no fragile "since last watermark" cutoff that can silently drop calls. */
 function startOfWeekMs_(){
   var d = new Date();
   var day = d.getDay();                          // 0=Sun .. 6=Sat
@@ -1917,6 +1916,23 @@ function startOfWeekMs_(){
   d.setHours(0,0,0,0);
   d.setDate(d.getDate() - diff);
   return d.getTime();
+}
+/* WHAT A SYNC SENDS (handbook Part 372). Each day's first sync that the server takes is the whole week, as every sync was before: a call that never got through
+   (no signal, the phone off) is offered again the next day. After it, the day's later syncs send today's calls and the two hours before midnight (a call that ran past
+   it), not the week again: the week was hundreds of calls, sent every five minutes and at every return to the app, on the officer's own data. The mark kept on the
+   phone names who was signed in: another person on the phone, or storage that will not keep it, sends the whole week as before. */
+var SYNC_DAY_KEY = 'hcSyncDay_v1';
+function syncDayMark_(){
+  var d = new Date();
+  return ((S.boot && S.boot.userId) || '') + '|' + d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+}
+function syncSinceMs_(){
+  var week = startOfWeekMs_(), sent = '';
+  try { sent = localStorage.getItem(SYNC_DAY_KEY) || ''; } catch(e){}
+  if (sent !== syncDayMark_()) return week;
+  var t = new Date();
+  t.setHours(0,0,0,0);
+  return Math.max(week, t.getTime() - 2 * 60 * 60 * 1000);
 }
 /* ================= sync status pill ================= */
 function setSyncStatus(kind){
@@ -1948,12 +1964,16 @@ function doSync(){
   try { S.permOk = nb.hasCallLogPermission ? (nb.hasCallLogPermission() === '1') : true; } catch(e){ S.permOk = true; }
   if (!S.permOk){ setSyncStatus('noperm'); versionPing_(); return Promise.resolve({ ok:true, added:0 }); }
   setSyncStatus('syncing');
+  var week = startOfWeekMs_(), since = syncSinceMs_(), mark = syncDayMark_();     // the whole week once a day, today's after it (syncSinceMs_)
   var raw = '[]';
-  try { raw = nb.getCalls(startOfWeekMs_(), 2000) || '[]'; } catch(e){}
+  try { raw = nb.getCalls(since, 2000) || '[]'; } catch(e){}
   var calls; try { calls = JSON.parse(raw); } catch(e){ calls = []; }
+  // None yet today: the week's newest call goes, as before every call did, so the server still hears the phone (its "last synced").
+  if (!calls.length && since > week){ try { calls = JSON.parse(nb.getCalls(week, 1) || '[]'); } catch(e){ calls = []; } }
   if (!calls.length){ setSyncStatus('ok'); versionPing_(); return Promise.resolve({ ok:true, added:0 }); }
   return srv('api_callSync', DEV, calls).then(function(r){
     if (r && r.ok){
+      if (since === week) { try { localStorage.setItem(SYNC_DAY_KEY, mark); } catch(e){} }   // the week is in: today's only from here
       if (nb.setWatermark) { try { nb.setWatermark(String(r.watermark)); } catch(e){} }
       setSyncStatus('ok');
       summaryVersionCheck_(r.dataVersion);   // an upload while the officer was working
@@ -2136,7 +2156,7 @@ var CACHE_LS_KEY = 'hcListCache_v1';
 /* THIS PAGE'S OWN BUILD -- bump it on every change to this file, as app.html's BUILD is bumped.
    api_callBoot reports the one the server has (callBuild); when they differ this page reloads
    itself past every cache the next time it is put away -- see buildNote_. */
-var CALL_BUILD = '2027-01-02-a';
+var CALL_BUILD = '2027-01-02-b';
 var BOOT_LS_KEY = 'hcBoot_v1';
 /* WHERE THE OFFICER WAS, ACROSS A REBIRTH OF THE WHOLE PAGE. Android throws this page away
    during a phone call on the cheap handsets -- exactly the moment an officer is mid-customer
@@ -2154,12 +2174,16 @@ function saveUi_(){
     localStorage.setItem(UI_LS_KEY, JSON.stringify({
       view: S.view, q: S.q || '',
       ref: $('#sheet').style.display === 'flex' ? S.curRef : null,
-      y: window.scrollY || document.documentElement.scrollTop || 0,
+      y: listTop_(),
       at: Date.now(),
     }));
   } catch(e){}
 }
 window.addEventListener('pagehide', saveUi_);
+/* THE LIST SCROLLS INSIDE #body (main.body, overflow-y:auto), not the window: reading window.scrollY gave 0 every time, so the officer's place was never written
+   down and a page started again after a call opened at customer 1 (handbook Part 372). The window is read too, for a phone where the panel does not scroll. */
+function listTop_(){ var b = $('#body'); return (b && b.scrollTop) || window.scrollY || document.documentElement.scrollTop || 0; }
+function listTo_(y){ var b = $('#body'); if (b) b.scrollTop = y; if (y) window.scrollTo(0, y); }
 function tryRestoreUi_(){
   var r = RESTORE_;
   if (!r) return;
@@ -2168,11 +2192,12 @@ function tryRestoreUi_(){
     // The list can paint once from an empty cache before the server answers -- wait it out.
     if (!S.rows.length && ++r.tries < 5) return;
     RESTORE_ = null;
+    if (r.y) listTo_(r.y);         // the list behind the card too, so closing it leaves them where they were
     openSheet(r.ref);              // silently a no-op if the customer has left the book
     return;
   }
   RESTORE_ = null;
-  if (r.y) window.scrollTo(0, r.y);
+  if (r.y) listTo_(r.y);
 }
 function loadCacheFromDevice_(){
   try {
@@ -2971,12 +2996,8 @@ function enterApp(d){
     /* THE WEEK HAS TURNED (handbook Part 335): the listener above this one has asked the server whether the handset stays. Until it answers nothing
        else is asked here, as nothing was when that listener signed the handset out on the spot; a handset that stays is synced by the answer. */
     if (!weekStillOk_()) return;
-    /* ASK THE CHEAP QUESTION, NOT THE THROTTLED ONE. This used to call loadDaySummary(false),
-       which does nothing for a quarter of an hour after the last refresh -- so an officer who
-       put the phone down, waited for an upload and came back saw the same figures and had no
-       way to tell whether anything had happened. The version ping is two lookups by key and
-       fetches new figures only if something really was uploaded. */
-    versionPing_();
+    /* THE CHEAP QUESTION ("was anything uploaded?") IS ASKED BY THE SYNC LISTENER ABOVE, on this same return: a sync's answer carries the version, and a sync with
+       nothing to send asks it itself (versionPing_). Asking here too was the same request twice at every return, which is after every call (handbook Part 372). */
     bellRefresh();           // and the count, at the moment the officer is looking again
   });
   claudianLater_();          // the helper's bubble, eight seconds from now (see its function)
@@ -3613,6 +3634,10 @@ function isIOS_(){
    is what anybody would expect. Two property reads and a scroll; nothing is fetched and nothing
    is computed, so this cannot make the app heavy. */
 var LAST_DRAW = null;
+/* A LONG LIST IS DRAWN IN PIECES (handbook Part 372). A leader's list is hundreds or thousands of customers, and every one of them was drawn before the screen
+   answered: on a cheap phone seconds of a frozen screen at a tab, at every letter of a search and at every return from a call. The first piece is drawn at once
+   (with as many more as it takes to reach the officer's place), the rest behind it. */
+var ROWS_FIRST = 60, ROWS_STEP = 120, ROWS_DRAW = 0;
 /* ---------------------------------------------------------------- the bell */
 /* Counted quietly on entry and again whenever the app comes back to the foreground -- the same
    moment the list already syncs, so this adds no new habit of waking the network. The number
@@ -3758,7 +3783,7 @@ function drawList(){
   var body = $('#body');
   var drawKey = S.view + '|' + S.q;
   var sameList = (drawKey === LAST_DRAW);
-  var keepY = sameList ? (window.scrollY || document.documentElement.scrollTop || 0) : 0;
+  var keepY = sameList ? listTop_() : 0;
   var nb = nativeBridge();
   var banner = !nb ? (isIOS_()
       ? '<div class="banner">\uD83D\uDCF1 iPhone haiwezi kusoma kumbukumbu za simu moja kwa moja (kizuizi cha Apple, si tatizo la programu hii). Bofya "Piga" hapa chini kupiga \u2014 orodha na maoni yanafanya kazi kama kawaida, lakini muda wa simu hautarekodiwa kiotomatiki.</div>'
@@ -3769,10 +3794,12 @@ function drawList(){
        // friendly prompt as the real permission ask (askBackground_ / #bgPrompt) instead.
        : '');
   var searching = !!S.q.trim();
+  var rows = S.rows, draw = ++ROWS_DRAW, at = 0;
+  function piece(n){ var html = rows.slice(at, at + n).map(function(r){ return rowHtml(r, searching); }).join(''); at += n; return html; }
   body.innerHTML = banner
     + (searching ? '<div class="hint" style="color:var(--mut);font-size:12px;margin-bottom:8px">Matokeo ya utafutaji \u2014 orodha zote / results across every list</div>' : '')
     + listNote_()
-    + '<div id="listRows">' + (S.rows.length ? S.rows.map(function(r){ return rowHtml(r, searching); }).join('') : '<div class="empty"><b>Hakuna wateja.</b><div>' + (searching ? 'Hakuna aliyepatikana.' : emptyWhy_(S.view)) + '</div></div>') + '</div>'
+    + '<div id="listRows">' + (rows.length ? piece(ROWS_FIRST) : '<div class="empty"><b>Hakuna wateja.</b><div>' + (searching ? 'Hakuna aliyepatikana.' : emptyWhy_(S.view)) + '</div></div>') + '</div>'
     /* HOW OLD IS THE APP YOU ARE HOLDING? Three rounds of "it still isn't fixed" could each
        have been the phone running yesterday's page, and there was no way for anybody -- in the
        field or here -- to tell. document.lastModified is the browser's own record of when it
@@ -3780,18 +3807,26 @@ function drawList(){
        page would. */
     + '<div style="text-align:center;color:var(--soft);font-size:10.5px;padding:14px 0 4px">'
       + esc(pageVersion_()) + '</div>';
-  $all('.crow').forEach(function(row){
-    row.addEventListener('click', function(e){
-      if (e.target.closest('.callbtn')) return;
-      openSheet(row.getAttribute('data-ref'));
-    });
+  var box = $('#listRows');
+  box.addEventListener('click', function(e){        // one listener for the list, whichever piece the row came in
+    if (e.target.closest('.callbtn')) return;
+    var row = e.target.closest('.crow');
+    if (row) openSheet(row.getAttribute('data-ref'));
   });
+  function more(){ box.insertAdjacentHTML('beforeend', piece(ROWS_STEP)); }
+  /* The officer's place is drawn before the screen is put back on it: the pieces up to it go in at once. */
+  var wantY = keepY || (RESTORE_ && RESTORE_.view === S.view && RESTORE_.y) || 0;
+  while (at < rows.length && wantY && body.scrollHeight < wantY + 2 * body.clientHeight) more();
   /* After the rows exist, or there is nothing tall enough to scroll to yet. The browser clamps
      this on its own if the list came back shorter, so a vanished customer cannot strand
      somebody in blank space below the end. */
   LAST_DRAW = drawKey;
-  if (keepY) window.scrollTo(0, keepY);
+  listTo_(keepY);                // the same list: back where they were. Another tab or search: from the top, as the note above says
   tryRestoreUi_();               // a reloaded page walks back to the customer it was on
+  (function rest(){                                  // and the rest behind, a piece at a time; a newer draw abandons them
+    if (at >= rows.length) return;
+    setTimeout(function(){ if (draw !== ROWS_DRAW || !box.isConnected) return; more(); rest(); }, 0);
+  })();
 }
 /* THE DEMAND-NOTICE MARK -- "A ref no in defaults and has a demand notice, always have it labelled with a small cycle and a small letter d inside ... but here
    scuch customer cards carry a d" (the owner, 29 Nov 2026; handbook Part 173). The SERVER says which rows carry it (`dn`, from the one set of REFs that have a
