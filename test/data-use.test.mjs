@@ -9,6 +9,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import vm from 'node:vm';
 import { fakeDb } from './fake-db.mjs';
 import { findWords, DATA_WORDS } from './staff-words.mjs';
 
@@ -91,10 +92,10 @@ test('A PHONE WITH NOTHING TO SEND SAYS WHY (not allowed yet, or an old app); a 
   assert.deepEqual(await dataUse(db, { dev: 'dev1', state: 'wait' }, NOW), { want: true });
   const [row] = db._dump('phone_data_use');
   assert.deepEqual([row.user_id, row.staff_name, row.team, row.zone, row.data_usage], ['U1', 'DEMO OFFICER ONE', 'KONGOWE', 'DAR EAST', { state: 'wait' }]);
-  assert.deepEqual(await dataUse(db, { dev: 'dev1', state: 'old' }, NOW + 1000), { want: false }, 'an old app is never asked to allow');
+  assert.deepEqual(await dataUse(db, { dev: 'dev1', state: 'old' }, NOW + 1000), { want: false, update: true }, 'an old app is never asked to allow: it is told to update first');
   assert.deepEqual(await dataUse(db, { dev: 'dev1', state: 'cannot' }, NOW + 1500), { want: false }, 'nor a phone nothing can be read from');
   assert.deepEqual(rows(), [{ state: 'cannot' }]);
-  assert.deepEqual(await dataUse(db, { dev: 'dev1', state: 'old' }, NOW + 1600), { want: false });
+  assert.deepEqual(await dataUse(db, { dev: 'dev1', state: 'old' }, NOW + 1600), { want: false, update: true });
   assert.deepEqual(rows(), [{ state: 'old' }], 'one row, the latest word');
   assert.deepEqual(await dataUse(db, { dev: 'dev1', reading: reading() }, NOW + 2000), { stored: true });
   assert.equal(rows()[0].total, 900);
@@ -160,4 +161,49 @@ test('THE CALL PAGE: asks only to allow auto updates, starts after the location 
   assert.match(du, /duPost_\(null, b \? 'wait' : 'old'\)/, 'a phone with nothing to send says why');
   assert.match(du, /m\.error === 'unavailable'\) return 'cannot'/, 'and one that can never be read says so too');
   assert.deepEqual(findWords(bar, DATA_WORDS), [], 'the person is told nothing of what is read');
+});
+
+/* "some not yet updated apps cant find the 3 dots to allow restricted access - so an unupdated app should 1st be recommended to update before that" (the owner, 2 Jan 2027). */
+test('AN OLD APP IS TOLD TO UPDATE FIRST; a lost phone and the ADMIN are told nothing; a new app is asked to allow as before', async () => {
+  for (const [who, over] of [['a lost phone', { call_users: [phone({ role: LOST_ROLE })] }], ['the ADMIN', { call_users: [phone({ role: 'ADMIN' })] }]]) {
+    assert.deepEqual(await dataUse(mk(over), { dev: 'dev1', state: 'old' }, NOW), { want: false }, who + ' is not told to update');
+  }
+  const page = read('public/call.html');
+  const src = page.slice(page.indexOf('var DU = { busy: false'), page.indexOf('function duInit_(){'));
+  assert.ok(src.length > 1500, 'the block that asks is found');
+  const DAYS = '2026-12-21';
+  const run = async (app, answer) => {
+    const shown = {}, posted = [], asked = [];
+    const el = id => (shown[id] = shown[id] || { id, hidden: true, attrs: {}, classList: { toggle(c, on) { if (c === 'hide') shown[id].hidden = !!on; }, remove(c) { if (c === 'hide') shown[id].hidden = false; } }, getAttribute(n) { return shown[id].attrs[n] || null; }, set href(v) { shown[id].attrs.href = v; } });
+    const store = {};
+    const box = {
+      $: q => el(q.replace('#', '')), nativeBridge: () => app, S: { entered: true, boot: { userId: 'U1' } }, document: { hidden: false }, DEV: 'dev1', window: {},
+      localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } }, todayKeyLocal_: () => DAYS, Date, JSON, AbortController,
+      setTimeout: () => 0, clearTimeout: () => {}, toast: () => {}, readJson_: r => Promise.resolve({ status: 200, body: r.body }),
+      fetch: (url, init) => { if (String(url).includes('/api/app-version')) { asked.push(url); return Promise.resolve({ json: () => Promise.resolve({ apkUrl: 'https://example.test/HOPE-Calls.apk' }) }); } posted.push(JSON.parse(init.body)); return Promise.resolve({ body: answer }); },
+    };
+    vm.createContext(box);
+    vm.runInContext(src, box);
+    box.duLook_();
+    await new Promise(r => setImmediate(r)); await new Promise(r => setImmediate(r));
+    const again = () => { box.duLook_(); };
+    return { shown, posted, asked, store, again };
+  };
+  const OLD = {}, NEW = { getAppUsage: () => '{}', hasUsageAccess: () => false };
+  const old = await run(OLD, { ok: true, want: false, update: true });
+  assert.deepEqual(old.posted, [{ dev: 'dev1', state: 'old' }], 'the office is still told it is an old app');
+  assert.equal(old.shown.duOld.hidden, false, 'the update-first notice shows');
+  assert.equal(old.shown.duGet.attrs.href, 'https://example.test/HOPE-Calls.apk', 'with the button to the new app');
+  assert.equal(old.shown.duGet.hidden, false);
+  assert.ok(!old.shown.duBar || old.shown.duBar.hidden, 'and it is not asked to allow what it has no switch for');
+  old.again(); await new Promise(r => setImmediate(r));
+  assert.equal(old.posted.length, 1, 'once a day: the same answer is kept, the server is not asked again');
+  assert.equal(old.shown.duOld.hidden, false, 'and the notice stays on the screen');
+  const lost = await run(OLD, { ok: true, want: false });
+  assert.ok(!lost.shown.duOld || lost.shown.duOld.hidden, 'a phone the server does not tell to update shows nothing');
+  const fresh = await run(NEW, { ok: true, want: true });
+  assert.deepEqual(fresh.posted, [{ dev: 'dev1', state: 'wait' }]);
+  assert.equal(fresh.shown.duBar.hidden, false, 'a new app is asked to allow, as before');
+  assert.ok(!fresh.shown.duOld || fresh.shown.duOld.hidden, 'and is not told to update');
+  assert.match(page.slice(page.indexOf('id="duOld"'), page.indexOf('<main class="body" id="body">')), /Sasisha programu kwanza[\s\S]*Update the app first/);
 });

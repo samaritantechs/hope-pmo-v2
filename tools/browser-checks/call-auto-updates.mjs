@@ -14,7 +14,8 @@
      6. a server that fails: nothing shows, nothing breaks, and it is tried again the next time;
      7. the rest of the page works, and no page error in any of it;
      8. after a try that did not take, the Android step "Allow restricted settings" shows under the notice (never before a try, never once allowed);
-     9. an app before version 21 says so once, with no notice; a "not yet" answer (the table not there) is not remembered for the day.
+     9. an app before version 21 is told to UPDATE FIRST (no Allow button, no Android step), with a button to the new app, in one language; it says so once a day; a "not yet" answer (the table not
+        there) is not remembered for the day.
 
    Lives OUTSIDE test/ on purpose (it needs a browser). To run it:
 
@@ -61,8 +62,9 @@ const srv = http.createServer((req, res) => {
       ASKS.push(body);
       if (FAIL > 0) { FAIL--; code = 500; out = { ok: false, error: 'simulated server error' }; }
       else if (PENDING) out = { ok: true, want: false, pending: 'MIGRATION' };
-      else out = body.reading ? { ok: true, stored: true } : { ok: true, want: body.state === 'wait' ? WANT : false };
-    } else if (req.url === '/api/call') out = answer(body.fn);
+      else out = body.reading ? { ok: true, stored: true } : body.state === 'old' ? { ok: true, want: false, update: WANT } : { ok: true, want: body.state === 'wait' ? WANT : false };
+    } else if (req.url === '/api/app-version') out = { versionCode: 21, apkUrl: 'https://example.test/HOPE-Calls.apk' };
+    else if (req.url === '/api/call') out = answer(body.fn);
     else { res.writeHead(404); res.end(''); return; }
     res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(out));
   });
@@ -106,7 +108,9 @@ async function open(label, app) {
 }
 const bar = page => page.evaluate(() => { const b = document.getElementById('duBar'); return { shown: !!b && !b.classList.contains('hide') && b.offsetHeight > 0, text: b ? b.textContent.replace(/\s+/g, ' ').trim() : '' }; });
 const helpBox = page => page.evaluate(() => { const h = document.getElementById('duHelp'); return { shown: !!h && !h.classList.contains('hide') && h.offsetHeight > 0, text: h ? h.textContent.replace(/\s+/g, ' ') : '', tall: h ? h.offsetHeight : 0, wide: h ? h.scrollWidth - h.clientWidth : 0 }; });
-const marks = page => page.evaluate(() => ['hcDataAsk2', 'hcDataSent2', 'hcDataOld', 'hcDataTried'].filter(k => localStorage.getItem(k)));
+const marks = page => page.evaluate(() => ['hcDataAsk2', 'hcDataSent2', 'hcDataOld2', 'hcDataTried'].filter(k => localStorage.getItem(k)));
+const oldBox = page => page.evaluate(() => { const b = document.getElementById('duOld'), a = document.getElementById('duGet'); const on = !!b && !b.classList.contains('hide') && b.offsetHeight > 0;
+  return { shown: on, text: b ? b.textContent.replace(/\s+/g, ' ').trim() : '', href: a ? a.getAttribute('href') : null, btn: on && !a.classList.contains('hide') && a.offsetWidth > 0, tall: b ? b.offsetHeight : 0, wide: b ? b.scrollWidth - b.clientWidth : 0 }; });
 const comeBack = async page => { await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await page.waitForTimeout(1700); };
 const works = async page => { await page.click('#tabs button[data-v="today"]'); await page.waitForTimeout(300); return page.evaluate(() => typeof document.getElementById('syncPill').onclick === 'function'); };
 
@@ -193,11 +197,29 @@ await section('6 a server that fails', async () => {
 
 await section('9 an app before version 21', async () => {
   const s = await open('v20', { access: false, broken: false, oldApp: true });
-  check('9 old app: no notice', !(await bar(s.page)).shown && !(await helpBox(s.page)).shown);
+  check('9 old app: no Allow notice and no Android step', !(await bar(s.page)).shown && !(await helpBox(s.page)).shown);
+  const o = await oldBox(s.page);
+  check('9 old app: told to update first, with the button to the new app', o.shown && /Update the app first/.test(o.text) && o.btn && o.href === 'https://example.test/HOPE-Calls.apk', JSON.stringify(o));
+  check('9 old app: one language, and nothing about what is read', !/Sasisha/.test(o.text) && !/\bdata\b|\bMB\b|usage|matumizi|restricted/i.test(o.text), o.text);
+  check('9 old app: it fits the screen', o.wide <= 1 && o.tall < 150, JSON.stringify(o));
+  await s.shot('update-first');
+  await s.page.evaluate(() => document.querySelector('#scrApp .langBtn').click());
+  await s.page.waitForTimeout(300);
+  const sw = await oldBox(s.page);
+  check('9 old app: and in Swahili only after the switch', sw.shown && /Sasisha programu kwanza/.test(sw.text) && !/Update the app/.test(sw.text) && /Pakua/.test(sw.text) && !/Download/.test(sw.text), sw.text);
+  await s.shot('update-first-sw');
   check('9 old app: says so once', ASKS.length === 1 && ASKS[0].state === 'old' && !('reading' in ASKS[0]), JSON.stringify(ASKS));
   await comeBack(s.page);
-  check('9 old app: and not again the same day', ASKS.length === 1 && (await marks(s.page)).includes('hcDataOld'), String(ASKS.length));
+  check('9 old app: and not again the same day, with the notice still there', ASKS.length === 1 && (await marks(s.page)).includes('hcDataOld2') && (await oldBox(s.page)).shown, String(ASKS.length));
   check('7 the page works and throws nothing', await works(s.page) && !s.errs.length, s.errs.join('; '));
+  await s.ctx.close();
+});
+
+await section('9 an old app the server does not tell to update', async () => {
+  WANT = false;
+  const s = await open('v20-quiet', { access: false, broken: false, oldApp: true });
+  check('9 not told to update: no notice', !(await oldBox(s.page)).shown && !(await bar(s.page)).shown && ASKS.length === 1, String(ASKS.length));
+  check('7 nothing thrown', !s.errs.length, s.errs.join('; '));
   await s.ctx.close();
 });
 
